@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__Claude_Preview__preview_start",
+      "Bash(command -v npx)",
+      "WebSearch",
+      "WebFetch(domain:gameofthrones.fandom.com)",
+      "WebFetch(domain:awoiaf.westeros.org)",
+      "WebFetch(domain:www.pngkey.com)",
+      "Bash(curl -L -o westeros-map.png \"https://www.pngkey.com/png/full/639-6396254_westeros-map.png\")",
+      "WebFetch(domain:wallpapercave.com)",
+      "Bash(curl -L -o \"/c/Users/aleja/OneDrive/Escritorio/Nueva carpeta/westeros-map-new.jpg\" \"https://wallpapercave.com/wp/wp2930739.jpg\" -s -w \"HTTP:%{http_code} Size:%{size_download}\")",
+      "Bash(curl -L -o \"/c/Users/aleja/OneDrive/Escritorio/Nueva carpeta/westeros-map-new.jpg\" \"https://wallpapercave.com/wp/wp2930750.jpg\" -s -w \"HTTP:%{http_code} Size:%{size_download}\")",
+      "WebFetch(domain:wallpaperflare.com)",
+      "WebFetch(domain:www.deviantart.com)",
+      "WebFetch(domain:gameofthrones.net)",
+      "Bash(curl -L -o \"/c/Users/aleja/OneDrive/Escritorio/Nueva carpeta/westeros-map-new.jpg\" \"https://gameofthrones.net/images/Westeros_Maps/Map_The_North.jpg\")",
+      "Bash(curl -L -o \"/c/Users/aleja/OneDrive/Escritorio/Nueva carpeta/westeros-map-full.jpg\" \"https://gameofthrones.net/images/Westeros_Maps/a-game-of-thrones-world-map-westeros-essos.jpg\")",
+      "Bash(curl -L -o \"/c/Users/aleja/OneDrive/Escritorio/Nueva carpeta/westeros-map2.jpg\" \"https://gameofthrones.net/images/Westeros_Maps/map_of_westeros.jpg\")",
+      "Bash(python3 -:*)"
+    ]
+  }
+}

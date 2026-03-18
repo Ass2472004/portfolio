@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Árbol Genealógico — Game of Thrones</title>
+<link rel="stylesheet" href="css/styles.css">
+<script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+<div id="main-wrap">
+  <header id="hdr">
+    <div class="hdr-l">
+      <span class="eyebrow">⚔ Westeros Chronicles ⚔</span>
+      <h1>Árbol Genealógico — Game of Thrones</h1>
+    </div>
+    <div class="hdr-r">
+      <input id="search" type="text" placeholder="🔍 Buscar…">
+      <div id="house-filters" style="display:flex;gap:4px;flex-wrap:wrap"></div>
+      <button class="btn-editor" id="editor-btn">✏️ Editor</button>
+      <button class="btn-sm" id="map-btn" style="margin-left:6px" onclick="openMap()">🗺️ Mapa</button>
+    </div>
+  </header>
+
+  <div id="canvas">
+    <svg id="tree"></svg>
+  </div>
+
+  <!-- ══ MAP VIEW ══ -->
+  <div id="map-view">
+    <div class="map-topbar">
+      <span class="map-title-txt">🗺️ Mapa de Westeros</span>
+      <button class="map-back" onclick="closeMap()">← Volver al Árbol</button>
+    </div>
+    <div id="map-container" style="position:relative;width:70%;flex-shrink:0;border-radius:6px;overflow:hidden">
+      <img src="westeros-map2.jpg" alt="Mapa de Westeros"
+           style="display:block;width:100%;height:auto;border-radius:6px">
+      <svg id="westeros-svg" viewBox="0 0 440 1000" preserveAspectRatio="none"
+           style="position:absolute;top:0;left:0;width:100%;height:100%"></svg>
+    </div>
+    <p class="map-hint">Clic en una región para filtrar el árbol por esa casa</p>
+  </div>
+</div>
+
+<!-- Info Panel -->
+<div id="info-panel">
+  <button id="close-info">✕</button>
+  <div id="info-inner"></div>
+</div>
+
+<!-- Editor Modal -->
+<div id="editor-modal">
+  <div id="editor-box">
+    <div id="ed-hdr">
+      <h2>✏️ EDITOR</h2>
+      <button class="etab active" data-tab="chars">👤 Personajes</button>
+      <button class="etab" data-tab="rels">🔗 Relaciones</button>
+      <button class="etab" data-tab="houses">🏰 Casas</button>
+      <div class="ed-spacer"></div>
+      <div class="ed-io">
+        <button class="btn-sm" id="btn-export">📤 Exportar</button>
+        <button class="btn-sm" id="btn-import">📥 Importar</button>
+        <button class="btn-sm btn-reset" id="btn-reset" style="color:#c05050">↺ Restablecer</button>
+      </div>
+      <button id="close-editor">✕</button>
+    </div>
+    <div id="ed-body">
+
+      <!-- ── TAB: PERSONAJES ── -->
+      <div class="tab-panel active" id="tab-chars">
+        <div class="ed-list-col">
+          <div class="ed-list-top">
+            <span>Personajes (<span id="char-count">0</span>)</span>
+            <button class="btn-add" id="new-char-btn">+ Añadir</button>
+          </div>
+          <div class="ed-list-search"><input type="text" placeholder="Filtrar…" id="char-filter-input"></div>
+          <div id="ed-char-list"></div>
+        </div>
+        <div class="ed-form-col" id="char-form-col">
+          <div class="form-empty" id="char-form-empty">← Selecciona un personaje o pulsa "Añadir"</div>
+          <div id="char-form" style="display:none">
+            <h3 id="char-form-title">Nuevo Personaje</h3>
+            <input type="hidden" id="cf-id">
+            <div class="fg"><label>Nombre *</label><input type="text" id="cf-name" placeholder="Nombre completo"></div>
+            <div class="fg-row">
+              <div class="fg">
+                <label>Casa</label>
+                <select id="cf-house"></select>
+              </div>
+              <div class="fg">
+                <label>Generación</label>
+                <input type="number" id="cf-gen" value="2" min="-30" max="50" style="width:100%">
+              </div>
+            </div>
+            <div class="fg-row">
+              <div class="fg">
+                <label>Género</label>
+                <div class="radio-group">
+                  <label><input type="radio" name="cf-gender" value="m" checked> Masculino</label>
+                  <label><input type="radio" name="cf-gender" value="f"> Femenino</label>
+                </div>
+              </div>
+              <div class="fg">
+                <label>Estado</label>
+                <select id="cf-status">
+                  <option value="alive">Vivo/a</option>
+                  <option value="dead">Fallecido/a</option>
+                  <option value="unknown">Desaparecido/a</option>
+                </select>
+              </div>
+            </div>
+            <div class="fg"><label>Título / Apodo</label><input type="text" id="cf-title" placeholder="Lord de Invernalia…"></div>
+            <div class="fg"><label>Descripción</label><textarea id="cf-desc" placeholder="Breve descripción del personaje…"></textarea></div>
+            <div class="fg-section-title">Relaciones rápidas</div>
+            <div class="fg"><label>👶 Padre / Madre 1</label><div class="ssel" id="cf-parent1-wrap"></div></div>
+            <div class="fg"><label>👶 Padre / Madre 2</label><div class="ssel" id="cf-parent2-wrap"></div></div>
+            <div class="fg">
+              <label>🧒 Hijos / Hijas</label>
+              <div class="chip-list" id="cf-children-chips"></div>
+              <div class="chip-add-row">
+                <div class="ssel" id="cf-child-add-wrap"></div>
+                <button type="button" class="chip-add-btn" id="cf-child-add-btn">+ Añadir</button>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button class="btn-save" id="cf-save">💾 Guardar</button>
+              <button class="btn-cancel" id="cf-cancel">✕ Cancelar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── TAB: RELACIONES ── -->
+      <div class="tab-panel" id="tab-rels">
+        <div class="ed-list-col">
+          <div class="ed-list-top">
+            <span>Relaciones (<span id="rel-count">0</span>)</span>
+            <button class="btn-add" id="new-rel-btn">+ Añadir</button>
+          </div>
+          <div class="ed-list-search"><input type="text" placeholder="Filtrar…" id="rel-filter-input"></div>
+          <div id="ed-rel-list"></div>
+        </div>
+        <div class="ed-form-col" id="rel-form-col">
+          <div class="form-empty" id="rel-form-empty">← Pulsa "Añadir" para crear una relación</div>
+          <div id="rel-form" style="display:none">
+            <h3>Nueva Relación</h3>
+            <input type="hidden" id="rf-id">
+            <div class="fg"><label>Personaje A *</label><div class="ssel" id="rf-a-wrap"></div></div>
+            <div class="fg"><label>Tipo de Relación *</label>
+              <div class="radio-group" style="flex-direction:column;gap:10px;margin-top:6px">
+                <label><input type="radio" name="rf-type" value="married" checked> 💍 Matrimonio / Pareja</label>
+                <label><input type="radio" name="rf-type" value="parent"> 👶 Padre o madre de B</label>
+                <label><input type="radio" name="rf-type" value="bastard"> 🔱 Padre/madre de B (bastardo)</label>
+              </div>
+            </div>
+            <div class="fg"><label>Personaje B *</label><div class="ssel" id="rf-b-wrap"></div></div>
+            <div class="form-actions">
+              <button class="btn-save" id="rf-save">💾 Guardar</button>
+              <button class="btn-cancel" id="rf-cancel">✕ Cancelar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── TAB: CASAS ── -->
+      <div class="tab-panel" id="tab-houses">
+        <div class="ed-list-col">
+          <div class="ed-list-top">
+            <span>Casas (<span id="house-count">0</span>)</span>
+            <button class="btn-add" id="new-house-btn">+ Añadir</button>
+          </div>
+          <div id="ed-house-list"></div>
+        </div>
+        <div class="ed-form-col" id="house-form-col">
+          <div class="form-empty" id="house-form-empty">← Selecciona una casa o pulsa "Añadir"</div>
+          <div id="house-form" style="display:none">
+            <h3 id="house-form-title">Nueva Casa</h3>
+            <input type="hidden" id="hf-id">
+            <div class="fg"><label>Nombre de la Casa *</label><input type="text" id="hf-name" placeholder="Casa Targaryen"></div>
+            <div class="fg">
+              <label>Color representativo</label>
+              <div class="color-row">
+                <input type="color" id="hf-color" value="#888888">
+                <div class="color-presets" id="color-presets"></div>
+              </div>
+            </div>
+            <div class="fg"><label>Sigilo / Emoji (1 carácter)</label><input type="text" id="hf-sigil" placeholder="🐺" maxlength="4" style="font-size:1.5rem;width:70px;text-align:center"></div>
+            <div class="form-actions">
+              <button class="btn-save" id="hf-save">💾 Guardar</button>
+              <button class="btn-cancel" id="hf-cancel">✕ Cancelar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /ed-body -->
+  </div><!-- /editor-box -->
+</div><!-- /editor-modal -->
+
+<!-- Legend -->
+<div id="legend">
+  <h4>Leyenda</h4>
+  <div class="leg-row">
+    <svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#c9a84c" stroke-width="2.2" stroke-dasharray="8,4"/></svg>
+    <span>Matrimonio / Pareja</span>
+  </div>
+  <div class="leg-row">
+    <svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#5a5a80" stroke-width="2"/></svg>
+    <span>Padre / Madre de</span>
+  </div>
+  <div class="leg-row">
+    <svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#5a5a80" stroke-width="2" stroke-dasharray="4,4"/></svg>
+    <span>Bastardo</span>
+  </div>
+  <div class="leg-row">
+    <div style="width:13px;height:13px;border-radius:50%;border:2px solid #444;background:#111;opacity:.7"></div>
+    <span>Fallecido/a</span>
+  </div>
+</div>
+
+<!-- Zoom controls -->
+<div id="zoom-ctrl">
+  <button class="zbtn" id="zi">＋</button>
+  <button class="zbtn" id="zo">－</button>
+  <button class="zbtn" id="zr" title="Ajustar todo">⊡</button>
+</div>
+
+<div id="tip"></div>
+<div id="toast"></div>
+<input type="file" id="import-file" accept=".json" style="display:none">
+
+<!-- Data -->
+<script src="js/data/houses.js"></script>
+<script src="js/data/characters.js"></script>
+<script src="js/data/relations.js"></script>
+<script src="js/data/map-regions.js"></script>
+
+<!-- Core -->
+<script src="js/core/db.js"></script>
+<script src="js/core/tree.js"></script>
+
+<!-- Features -->
+<script src="js/map.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

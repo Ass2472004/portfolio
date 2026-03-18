@@ -1,0 +1,2908 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Árbol Genealógico — Game of Thrones</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+/* ═══════════════════════════════════ RESET & VARS */
+:root{
+  --bg:#07070e; --panel:#0e0e1a; --panel2:#141426; --border:#252540;
+  --gold:#c9a84c; --gold2:#7a6030; --gold3:#f0cc78;
+  --text:#e0dcc8; --dim:#7070a0;
+  --r:4px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:Georgia,serif;height:100vh;overflow:hidden;user-select:none}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--panel)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+input,select,textarea,button{font-family:Georgia,serif}
+
+/* ═══════════════════════════════════ HEADER */
+#hdr{
+  min-height:56px;display:flex;align-items:center;justify-content:space-between;
+  padding:8px 16px;
+  background:linear-gradient(90deg,var(--bg) 0%,#12122a 50%,var(--bg) 100%);
+  border-bottom:1px solid var(--gold2);
+  position:relative;z-index:30;flex-shrink:0;
+}
+#hdr::after{content:'';position:absolute;bottom:-2px;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.hdr-l{display:flex;flex-direction:column;line-height:1.1}
+.eyebrow{font-size:.6rem;letter-spacing:4px;color:var(--dim);text-transform:uppercase}
+.hdr-l h1{font-size:1.1rem;color:var(--gold);letter-spacing:1.5px;text-shadow:0 0 20px rgba(201,168,76,.35)}
+.hdr-r{display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-height:80px;overflow-y:auto;flex:1;justify-content:flex-end}
+#search{
+  background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--text);
+  padding:5px 10px;border-radius:var(--r);font-size:.8rem;width:155px;transition:border-color .2s}
+#search:focus{outline:none;border-color:var(--gold2)}
+#search::placeholder{color:var(--dim)}
+.hbtn{
+  padding:5px 11px;border:1px solid var(--border);background:transparent;color:var(--dim);
+  cursor:pointer;border-radius:var(--r);font-size:.72rem;letter-spacing:.8px;transition:all .2s;white-space:nowrap}
+.hbtn:hover{color:var(--text);border-color:var(--gold2)}
+.hbtn.active{color:var(--text);border-color:var(--gold)}
+.btn-editor{
+  padding:5px 13px;background:rgba(201,168,76,.12);border:1px solid var(--gold2);
+  color:var(--gold);cursor:pointer;border-radius:var(--r);font-size:.78rem;
+  transition:all .2s;white-space:nowrap}
+.btn-editor:hover{background:rgba(201,168,76,.22);border-color:var(--gold)}
+
+/* ═══════════════════════════════════ CANVAS */
+#canvas{position:relative;flex:1;overflow:hidden}
+#main-wrap{display:flex;flex-direction:column;height:100vh}
+svg{width:100%;height:100%;cursor:grab}
+svg:active{cursor:grabbing}
+
+/* ═══════════════════════════════════ LINKS */
+.lk{fill:none;pointer-events:none}
+.lk-married {stroke:#c9a84c;stroke-width:2.2;stroke-dasharray:8 4;opacity:.8}
+.lk-parent  {display:none}
+.lk-bastard {display:none}
+/* family connectors replace individual parent/bastard links */
+.family-conn{fill:none;pointer-events:none;stroke:#6060a8;stroke-width:1.8;opacity:.82}
+.family-conn.bastard{stroke-dasharray:5 3}
+
+/* ═══════════════════════════════════ NODES */
+.node{cursor:pointer}
+.node .card{transition:stroke-width .15s,filter .15s;rx:5}
+.node:hover .card{filter:brightness(1.35);stroke-width:3.5!important}
+.node.selected .card{stroke-width:4!important;stroke:#ffffff!important;filter:brightness(1.4)}
+.node.dead .card{opacity:.45}
+.node.dead .sigil{opacity:.35}
+.node.dead .lbl-name,.node.dead .lbl-house{opacity:.45}
+.node text{pointer-events:none;font-family:Georgia,serif}
+
+/* ══════════════════════════════════ INFO PANEL TABS */
+.ip-tabs{display:flex;gap:0;border-bottom:1px solid var(--border);
+  margin:-20px -20px 16px;padding:0 10px;flex-shrink:0}
+.ip-tab{padding:9px 14px;cursor:pointer;font-size:.72rem;letter-spacing:1px;
+  text-transform:uppercase;color:var(--dim);border:none;background:none;
+  border-bottom:2px solid transparent;margin-bottom:-1px;transition:color .15s}
+.ip-tab:hover{color:var(--text)}
+.ip-tab.active{color:var(--gold);border-bottom-color:var(--gold)}
+.ip-tab-body{display:none}
+.ip-tab-body.active{display:block}
+/* ancestor tree SVG */
+.anc-node rect{transition:opacity .15s}
+.anc-node:hover rect:first-child{opacity:.9!important}
+
+/* ═══════════════════════════════════ INFO PANEL */
+#info-panel{
+  position:fixed;right:-320px;top:56px;width:300px;height:calc(100vh - 56px);
+  background:var(--panel);border-left:1px solid var(--gold2);
+  transition:right .28s cubic-bezier(.4,0,.2,1);z-index:50;overflow-y:auto}
+#info-panel.open{right:0}
+#info-panel::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;
+  background:linear-gradient(180deg,transparent,var(--gold),transparent);pointer-events:none}
+#info-inner{padding:20px 20px 40px}
+#close-info{position:absolute;top:12px;right:12px;background:none;border:none;
+  color:var(--dim);font-size:1.1rem;cursor:pointer;line-height:1}
+#close-info:hover{color:var(--text)}
+.pi-badge{display:inline-block;padding:2px 9px;border-radius:2px;font-size:.65rem;
+  letter-spacing:2.5px;text-transform:uppercase;margin-bottom:9px}
+.pi-name{font-size:1.15rem;color:var(--gold);margin-bottom:3px}
+.pi-title{font-size:.78rem;color:var(--dim);font-style:italic;margin-bottom:11px}
+.pi-status{display:inline-block;padding:2px 9px;border-radius:10px;font-size:.7rem;margin-bottom:13px}
+.pi-status.alive  {background:#1a3a1a;color:#5cbb5c}
+.pi-status.dead   {background:#3a1010;color:#e05050}
+.pi-status.unknown{background:#2a2a10;color:#d4aa40}
+.pi-desc{font-size:.8rem;line-height:1.65;color:var(--dim);border-top:1px solid var(--border);padding-top:13px;margin-bottom:14px}
+.pi-rels-h{font-size:.65rem;letter-spacing:2.5px;text-transform:uppercase;color:var(--dim);
+  margin-bottom:7px;border-top:1px solid var(--border);padding-top:13px}
+.pi-rel{font-size:.8rem;padding:6px 0;border-bottom:1px solid var(--border);cursor:pointer;
+  display:flex;justify-content:space-between;align-items:center;color:var(--dim);transition:color .15s}
+.pi-rel:hover{color:var(--gold)}
+.pi-rel .rn{color:var(--text)}
+.pi-rel .rt{font-size:.68rem}
+
+/* ═══════════════════════════════════ EDITOR MODAL */
+#editor-modal{
+  position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity .25s}
+#editor-modal.open{opacity:1;pointer-events:all}
+#editor-box{
+  background:var(--panel);border:1px solid var(--gold2);border-radius:6px;
+  width:min(940px,96vw);height:min(680px,92vh);
+  display:flex;flex-direction:column;overflow:hidden;
+  box-shadow:0 20px 60px rgba(0,0,0,.7)}
+#ed-hdr{
+  display:flex;align-items:center;gap:10px;padding:14px 18px;
+  border-bottom:1px solid var(--border);flex-shrink:0;
+  background:linear-gradient(90deg,var(--panel) 0%,var(--panel2) 100%)}
+#ed-hdr h2{color:var(--gold);font-size:1rem;letter-spacing:1.5px;margin-right:8px;white-space:nowrap}
+.etab{padding:5px 14px;border:1px solid var(--border);background:transparent;
+  color:var(--dim);cursor:pointer;border-radius:var(--r);font-size:.75rem;
+  transition:all .2s;white-space:nowrap}
+.etab:hover{color:var(--text);border-color:var(--gold2)}
+.etab.active{background:rgba(201,168,76,.15);color:var(--gold);border-color:var(--gold2)}
+.ed-spacer{flex:1}
+.ed-io{display:flex;gap:6px}
+.btn-sm{padding:4px 10px;border-radius:var(--r);font-size:.72rem;cursor:pointer;
+  transition:all .2s;border:1px solid var(--border);background:transparent;color:var(--dim)}
+.btn-sm:hover{color:var(--text);border-color:var(--gold2)}
+#close-editor{background:none;border:none;color:var(--dim);font-size:1.1rem;cursor:pointer;margin-left:4px}
+#close-editor:hover{color:var(--text)}
+
+/* editor body = 2 cols */
+#ed-body{display:flex;flex:1;min-height:0}
+.ed-list-col{width:260px;flex-shrink:0;border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden}
+.ed-list-top{padding:10px 12px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.ed-list-top span{font-size:.65rem;letter-spacing:2px;text-transform:uppercase;color:var(--dim)}
+.btn-add{padding:4px 10px;background:rgba(201,168,76,.15);border:1px solid var(--gold2);
+  color:var(--gold);cursor:pointer;border-radius:var(--r);font-size:.72rem;transition:all .2s}
+.btn-add:hover{background:rgba(201,168,76,.25);border-color:var(--gold)}
+.ed-list-search{padding:8px 12px;border-bottom:1px solid var(--border);flex-shrink:0}
+.ed-list-search input{width:100%;background:rgba(255,255,255,.04);border:1px solid var(--border);
+  color:var(--text);padding:4px 8px;border-radius:var(--r);font-size:.78rem}
+.ed-list-search input:focus{outline:none;border-color:var(--gold2)}
+#ed-char-list,#ed-rel-list,#ed-house-list{flex:1;overflow-y:auto;padding:6px 0}
+.ed-item{display:flex;align-items:center;padding:6px 12px;gap:6px;cursor:pointer;
+  border-bottom:1px solid rgba(37,37,64,.5);transition:background .15s}
+.ed-item:hover{background:rgba(255,255,255,.04)}
+.ed-item.active{background:rgba(201,168,76,.1)}
+.ed-item .ei-name{flex:1;font-size:.82rem;color:var(--text);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ed-item .ei-sub{font-size:.68rem;color:var(--dim)}
+.ei-del{background:none;border:none;color:var(--dim);cursor:pointer;font-size:.9rem;
+  padding:2px 4px;border-radius:2px;transition:color .15s;flex-shrink:0}
+.ei-del:hover{color:#e05050}
+.ei-badge{width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-right:2px}
+
+/* form col */
+.ed-form-col{flex:1;overflow-y:auto;padding:20px 24px}
+.ed-form-col h3{font-size:.75rem;letter-spacing:2.5px;text-transform:uppercase;color:var(--gold2);margin-bottom:18px}
+.form-empty{color:var(--dim);font-size:.85rem;padding:20px 0;text-align:center}
+.fg{margin-bottom:14px}
+.fg label{display:block;font-size:.7rem;letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--dim);margin-bottom:5px}
+.fg input,.fg select,.fg textarea{
+  width:100%;background:rgba(255,255,255,.05);border:1px solid var(--border);
+  color:var(--text);padding:7px 10px;border-radius:var(--r);font-size:.84rem;transition:border-color .2s}
+.fg input:focus,.fg select:focus,.fg textarea:focus{outline:none;border-color:var(--gold2)}
+.fg textarea{resize:vertical;min-height:80px;line-height:1.5}
+.fg select option{background:var(--panel);color:var(--text)}
+.fg-row{display:flex;gap:10px}
+.fg-section-title{font-size:.75rem;font-weight:700;letter-spacing:.08em;color:var(--gold2);
+  text-transform:uppercase;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--border)}
+/* ── Searchable select ── */
+.ssel{position:relative}
+.ssel input{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--border);
+  color:var(--text);padding:7px 10px;border-radius:var(--r);font-size:.84rem;
+  transition:border-color .2s;box-sizing:border-box}
+.ssel input:focus{outline:none;border-color:var(--gold2)}
+.ssel-drop{position:absolute;top:100%;left:0;right:0;z-index:700;
+  background:var(--panel);border:1px solid var(--gold2);border-top:none;
+  max-height:180px;overflow-y:auto;border-radius:0 0 var(--r) var(--r);display:none;
+  box-shadow:0 8px 20px rgba(0,0,0,.5)}
+.ssel-drop.open{display:block}
+.ssel-opt{padding:6px 10px;cursor:pointer;font-size:.82rem;color:var(--text);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ssel-opt:hover,.ssel-opt.hi{background:rgba(201,168,76,.15);color:var(--gold3)}
+/* ── Children chips ── */
+.chip-list{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;min-height:22px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;
+  background:rgba(201,168,76,.12);border:1px solid var(--gold2);
+  color:var(--gold3);border-radius:10px;font-size:.75rem}
+.chip-x{background:none;border:none;color:var(--dim);cursor:pointer;
+  padding:0 2px;font-size:.85rem;line-height:1}
+.chip-x:hover{color:#e05050}
+.chip-add-row{display:flex;gap:6px;margin-top:6px}
+.chip-add-row .ssel{flex:1}
+.chip-add-btn{padding:6px 12px;background:rgba(201,168,76,.12);border:1px solid var(--gold2);
+  color:var(--gold);cursor:pointer;border-radius:var(--r);font-size:.8rem;white-space:nowrap}
+.chip-add-btn:hover{background:rgba(201,168,76,.25)}
+.fg-row .fg{flex:1}
+.radio-group{display:flex;gap:16px;margin-top:4px}
+.radio-group label{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:.84rem;
+  color:var(--text);text-transform:none;letter-spacing:0}
+.radio-group input[type=radio]{accent-color:var(--gold);width:14px;height:14px;cursor:pointer}
+.color-row{display:flex;gap:10px;align-items:center}
+.color-row input[type=color]{width:44px;height:34px;border-radius:var(--r);
+  border:1px solid var(--border);background:none;cursor:pointer;padding:2px}
+.color-presets{display:flex;gap:5px;flex-wrap:wrap}
+.color-preset{width:22px;height:22px;border-radius:50%;cursor:pointer;
+  border:2px solid transparent;transition:border-color .15s}
+.color-preset:hover{border-color:#fff}
+.form-actions{display:flex;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--border)}
+.btn-save{padding:7px 18px;background:rgba(201,168,76,.2);border:1px solid var(--gold);
+  color:var(--gold3);cursor:pointer;border-radius:var(--r);font-size:.82rem;transition:all .2s}
+.btn-save:hover{background:rgba(201,168,76,.35)}
+.btn-cancel{padding:7px 14px;background:transparent;border:1px solid var(--border);
+  color:var(--dim);cursor:pointer;border-radius:var(--r);font-size:.82rem;transition:all .2s}
+.btn-cancel:hover{color:var(--text);border-color:var(--gold2)}
+
+/* hidden tabs */
+.tab-panel{display:none}
+.tab-panel.active{display:flex;flex:1;min-height:0;overflow:hidden}
+
+/* ═══════════════════════════════════ MAP */
+#map-view{display:none;position:fixed;inset:56px 0 0;background:var(--bg);z-index:25;
+  align-items:center;justify-content:flex-start;flex-direction:column;gap:0;overflow-y:auto;padding-bottom:20px}
+#map-view.active{display:flex}
+#westeros-svg{display:block;width:100%;height:auto;flex-shrink:0}
+.mreg{cursor:default;transition:all .3s}
+.mreg .mreg-fill{transition:all .3s}
+.mreg-click{cursor:pointer}
+.mreg-click:hover .mreg-fill{fill-opacity:0.45 !important;stroke:#fff !important;stroke-width:2.5 !important}
+.mreg-click:hover{filter:drop-shadow(0 0 8px rgba(255,255,255,.5))}
+.mreg.map-sel .mreg-fill{fill-opacity:0.55 !important;stroke:#c9a84c !important;stroke-width:3 !important}
+.mreg.map-sel{filter:drop-shadow(0 0 10px rgba(201,168,76,.8))}
+.mreg.no-click{cursor:default}
+.mlab{pointer-events:none;user-select:none}
+.map-topbar{position:absolute;top:62px;left:0;right:0;display:flex;
+  align-items:center;justify-content:space-between;padding:8px 20px;pointer-events:none}
+.map-topbar>*{pointer-events:all}
+.map-title-txt{font-size:.62rem;letter-spacing:3.5px;text-transform:uppercase;color:var(--gold2)}
+.map-back{padding:5px 14px;background:rgba(14,14,26,.85);border:1px solid var(--border);
+  color:var(--dim);cursor:pointer;border-radius:var(--r);font-size:.76rem;transition:all .2s}
+.map-back:hover{color:var(--text);border-color:var(--gold2)}
+.map-hint{font-size:.65rem;color:var(--dim);text-align:center;padding:4px 0 8px;letter-spacing:.04em}
+#map-btn.active{background:rgba(201,168,76,.15);color:var(--gold);border-color:var(--gold2)}
+
+/* ═══════════════════════════════════ LEGEND */
+#legend{position:fixed;bottom:16px;left:16px;background:rgba(14,14,26,.92);
+  border:1px solid var(--border);padding:11px 15px;border-radius:var(--r);font-size:.7rem;
+  color:var(--dim);pointer-events:none;z-index:10}
+#legend h4{letter-spacing:2px;text-transform:uppercase;font-size:.62rem;margin-bottom:8px;color:var(--gold2)}
+.leg-row{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.leg-line{width:26px;height:0}
+
+/* ═══════════════════════════════════ ZOOM */
+#zoom-ctrl{position:fixed;bottom:16px;right:16px;display:flex;flex-direction:column;gap:4px;z-index:10}
+.zbtn{width:34px;height:34px;background:var(--panel);border:1px solid var(--border);color:var(--dim);
+  cursor:pointer;border-radius:var(--r);font-size:.95rem;display:flex;align-items:center;
+  justify-content:center;transition:all .15s}
+.zbtn:hover{border-color:var(--gold2);color:var(--text)}
+
+/* ═══════════════════════════════════ TOOLTIP */
+#tip{position:fixed;background:rgba(14,14,26,.97);border:1px solid var(--gold2);
+  padding:7px 11px;border-radius:var(--r);font-size:.76rem;pointer-events:none;
+  opacity:0;transition:opacity .12s;z-index:400;max-width:220px}
+
+/* ═══════════════════════════════════ TOAST */
+#toast{position:fixed;bottom:70px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:rgba(201,168,76,.9);color:#000;padding:7px 18px;border-radius:20px;
+  font-size:.8rem;opacity:0;transition:all .3s;z-index:500;pointer-events:none}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* hidden tabs */
+.tab-panel{display:none!important}
+.tab-panel.active{display:flex!important;flex:1;min-height:0;overflow:hidden}
+</style>
+</head>
+<body>
+<div id="main-wrap">
+  <header id="hdr">
+    <div class="hdr-l">
+      <span class="eyebrow">⚔ Westeros Chronicles ⚔</span>
+      <h1>Árbol Genealógico — Game of Thrones</h1>
+    </div>
+    <div class="hdr-r">
+      <input id="search" type="text" placeholder="🔍 Buscar…">
+      <div id="house-filters" style="display:flex;gap:4px;flex-wrap:wrap"></div>
+      <button class="btn-editor" id="editor-btn">✏️ Editor</button>
+      <button class="btn-sm" id="map-btn" style="margin-left:6px" onclick="openMap()">🗺️ Mapa</button>
+    </div>
+  </header>
+
+  <div id="canvas">
+    <svg id="tree"></svg>
+  </div>
+
+  <!-- ══ MAP VIEW ══ -->
+  <div id="map-view">
+    <div class="map-topbar">
+      <span class="map-title-txt">🗺️ Mapa de Westeros</span>
+      <button class="map-back" onclick="closeMap()">← Volver al Árbol</button>
+    </div>
+    <div id="map-container" style="position:relative;width:70%;flex-shrink:0;border-radius:6px;overflow:hidden">
+      <img src="westeros-map2.jpg" alt="Mapa de Westeros"
+           style="display:block;width:100%;height:auto;border-radius:6px">
+      <svg id="westeros-svg" viewBox="0 0 440 1000" preserveAspectRatio="none"
+           style="position:absolute;top:0;left:0;width:100%;height:100%"></svg>
+    </div>
+    <p class="map-hint">Clic en una región para filtrar el árbol por esa casa</p>
+  </div>
+</div>
+
+<!-- Info Panel -->
+<div id="info-panel">
+  <button id="close-info">✕</button>
+  <div id="info-inner"></div>
+</div>
+
+<!-- Editor Modal -->
+<div id="editor-modal">
+  <div id="editor-box">
+    <div id="ed-hdr">
+      <h2>✏️ EDITOR</h2>
+      <button class="etab active" data-tab="chars">👤 Personajes</button>
+      <button class="etab" data-tab="rels">🔗 Relaciones</button>
+      <button class="etab" data-tab="houses">🏰 Casas</button>
+      <div class="ed-spacer"></div>
+      <div class="ed-io">
+        <button class="btn-sm" id="btn-export">📤 Exportar</button>
+        <button class="btn-sm" id="btn-import">📥 Importar</button>
+        <button class="btn-sm btn-reset" id="btn-reset" style="color:#c05050">↺ Restablecer</button>
+      </div>
+      <button id="close-editor">✕</button>
+    </div>
+    <div id="ed-body">
+
+      <!-- ── TAB: PERSONAJES ── -->
+      <div class="tab-panel active" id="tab-chars">
+        <div class="ed-list-col">
+          <div class="ed-list-top">
+            <span>Personajes (<span id="char-count">0</span>)</span>
+            <button class="btn-add" id="new-char-btn">+ Añadir</button>
+          </div>
+          <div class="ed-list-search"><input type="text" placeholder="Filtrar…" id="char-filter-input"></div>
+          <div id="ed-char-list"></div>
+        </div>
+        <div class="ed-form-col" id="char-form-col">
+          <div class="form-empty" id="char-form-empty">← Selecciona un personaje o pulsa "Añadir"</div>
+          <div id="char-form" style="display:none">
+            <h3 id="char-form-title">Nuevo Personaje</h3>
+            <input type="hidden" id="cf-id">
+            <div class="fg"><label>Nombre *</label><input type="text" id="cf-name" placeholder="Nombre completo"></div>
+            <div class="fg-row">
+              <div class="fg">
+                <label>Casa</label>
+                <select id="cf-house"></select>
+              </div>
+              <div class="fg">
+                <label>Generación</label>
+                <input type="number" id="cf-gen" value="2" min="-30" max="50" style="width:100%">
+              </div>
+            </div>
+            <div class="fg-row">
+              <div class="fg">
+                <label>Género</label>
+                <div class="radio-group">
+                  <label><input type="radio" name="cf-gender" value="m" checked> Masculino</label>
+                  <label><input type="radio" name="cf-gender" value="f"> Femenino</label>
+                </div>
+              </div>
+              <div class="fg">
+                <label>Estado</label>
+                <select id="cf-status">
+                  <option value="alive">Vivo/a</option>
+                  <option value="dead">Fallecido/a</option>
+                  <option value="unknown">Desaparecido/a</option>
+                </select>
+              </div>
+            </div>
+            <div class="fg"><label>Título / Apodo</label><input type="text" id="cf-title" placeholder="Lord de Invernalia…"></div>
+            <div class="fg"><label>Descripción</label><textarea id="cf-desc" placeholder="Breve descripción del personaje…"></textarea></div>
+            <div class="fg-section-title">Relaciones rápidas</div>
+            <div class="fg"><label>👶 Padre / Madre 1</label><div class="ssel" id="cf-parent1-wrap"></div></div>
+            <div class="fg"><label>👶 Padre / Madre 2</label><div class="ssel" id="cf-parent2-wrap"></div></div>
+            <div class="fg">
+              <label>🧒 Hijos / Hijas</label>
+              <div class="chip-list" id="cf-children-chips"></div>
+              <div class="chip-add-row">
+                <div class="ssel" id="cf-child-add-wrap"></div>
+                <button type="button" class="chip-add-btn" id="cf-child-add-btn">+ Añadir</button>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button class="btn-save" id="cf-save">💾 Guardar</button>
+              <button class="btn-cancel" id="cf-cancel">✕ Cancelar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── TAB: RELACIONES ── -->
+      <div class="tab-panel" id="tab-rels">
+        <div class="ed-list-col">
+          <div class="ed-list-top">
+            <span>Relaciones (<span id="rel-count">0</span>)</span>
+            <button class="btn-add" id="new-rel-btn">+ Añadir</button>
+          </div>
+          <div class="ed-list-search"><input type="text" placeholder="Filtrar…" id="rel-filter-input"></div>
+          <div id="ed-rel-list"></div>
+        </div>
+        <div class="ed-form-col" id="rel-form-col">
+          <div class="form-empty" id="rel-form-empty">← Pulsa "Añadir" para crear una relación</div>
+          <div id="rel-form" style="display:none">
+            <h3>Nueva Relación</h3>
+            <input type="hidden" id="rf-id">
+            <div class="fg"><label>Personaje A *</label><div class="ssel" id="rf-a-wrap"></div></div>
+            <div class="fg"><label>Tipo de Relación *</label>
+              <div class="radio-group" style="flex-direction:column;gap:10px;margin-top:6px">
+                <label><input type="radio" name="rf-type" value="married" checked> 💍 Matrimonio / Pareja</label>
+                <label><input type="radio" name="rf-type" value="parent"> 👶 Padre o madre de B</label>
+                <label><input type="radio" name="rf-type" value="bastard"> 🔱 Padre/madre de B (bastardo)</label>
+              </div>
+            </div>
+            <div class="fg"><label>Personaje B *</label><div class="ssel" id="rf-b-wrap"></div></div>
+            <div class="form-actions">
+              <button class="btn-save" id="rf-save">💾 Guardar</button>
+              <button class="btn-cancel" id="rf-cancel">✕ Cancelar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── TAB: CASAS ── -->
+      <div class="tab-panel" id="tab-houses">
+        <div class="ed-list-col">
+          <div class="ed-list-top">
+            <span>Casas (<span id="house-count">0</span>)</span>
+            <button class="btn-add" id="new-house-btn">+ Añadir</button>
+          </div>
+          <div id="ed-house-list"></div>
+        </div>
+        <div class="ed-form-col" id="house-form-col">
+          <div class="form-empty" id="house-form-empty">← Selecciona una casa o pulsa "Añadir"</div>
+          <div id="house-form" style="display:none">
+            <h3 id="house-form-title">Nueva Casa</h3>
+            <input type="hidden" id="hf-id">
+            <div class="fg"><label>Nombre de la Casa *</label><input type="text" id="hf-name" placeholder="Casa Targaryen"></div>
+            <div class="fg">
+              <label>Color representativo</label>
+              <div class="color-row">
+                <input type="color" id="hf-color" value="#888888">
+                <div class="color-presets" id="color-presets"></div>
+              </div>
+            </div>
+            <div class="fg"><label>Sigilo / Emoji (1 carácter)</label><input type="text" id="hf-sigil" placeholder="🐺" maxlength="4" style="font-size:1.5rem;width:70px;text-align:center"></div>
+            <div class="form-actions">
+              <button class="btn-save" id="hf-save">💾 Guardar</button>
+              <button class="btn-cancel" id="hf-cancel">✕ Cancelar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /ed-body -->
+  </div><!-- /editor-box -->
+</div><!-- /editor-modal -->
+
+<!-- Legend -->
+<div id="legend">
+  <h4>Leyenda</h4>
+  <div class="leg-row">
+    <svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#c9a84c" stroke-width="2.2" stroke-dasharray="8,4"/></svg>
+    <span>Matrimonio / Pareja</span>
+  </div>
+  <div class="leg-row">
+    <svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#5a5a80" stroke-width="2"/></svg>
+    <span>Padre / Madre de</span>
+  </div>
+  <div class="leg-row">
+    <svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#5a5a80" stroke-width="2" stroke-dasharray="4,4"/></svg>
+    <span>Bastardo</span>
+  </div>
+  <div class="leg-row">
+    <div style="width:13px;height:13px;border-radius:50%;border:2px solid #444;background:#111;opacity:.7"></div>
+    <span>Fallecido/a</span>
+  </div>
+</div>
+
+<!-- Zoom controls -->
+<div id="zoom-ctrl">
+  <button class="zbtn" id="zi">＋</button>
+  <button class="zbtn" id="zo">－</button>
+  <button class="zbtn" id="zr" title="Ajustar todo">⊡</button>
+</div>
+
+<div id="tip"></div>
+<div id="toast"></div>
+<input type="file" id="import-file" accept=".json" style="display:none">
+
+<script>
+// ╔══════════════════════════════════════════════════════════════╗
+// ║  DEFAULT DATA                                                ║
+// ╚══════════════════════════════════════════════════════════════╝
+const DEFAULT_HOUSES = {
+  /* ═══════════════════════════════════════════════════════
+     GRANDES CASAS — Las nueve casas principales de Westeros
+     ═══════════════════════════════════════════════════════ */
+  stark:      {name:'Casa Stark',       color:'#8fa8b8', sigil:'🐺'},
+  lannister:  {name:'Casa Lannister',   color:'#d4af37', sigil:'🦁'},
+  targaryen:  {name:'Casa Targaryen',   color:'#cc3322', sigil:'🐉'},
+  baratheon:  {name:'Casa Baratheon',   color:'#7952c7', sigil:'🦌'},
+  tully:      {name:'Casa Tully',       color:'#4a90d9', sigil:'🐟'},
+  tyrell:     {name:'Casa Tyrell',      color:'#4a8c3f', sigil:'🌹'},
+  martell:    {name:'Casa Martell',     color:'#d4771a', sigil:'☀️'},
+  greyjoy:    {name:'Casa Greyjoy',     color:'#607080', sigil:'🐙'},
+  arryn:      {name:'Casa Arryn',       color:'#6ab0d4', sigil:'🦅'},
+
+  /* ═══════════════════════════════════════════════════════
+     EL NORTE — Vasallos de Invernalia
+     ═══════════════════════════════════════════════════════ */
+  bolton:     {name:'Casa Bolton',      color:'#8b2020', sigil:'⚡'},
+  karstark:   {name:'Casa Karstark',    color:'#7a8a9a', sigil:'☀️'},
+  umber:      {name:'Casa Umber',       color:'#6a5040', sigil:'⛓️'},
+  mormont:    {name:'Casa Mormont',     color:'#5a7a5a', sigil:'🐻'},
+  manderly:   {name:'Casa Manderly',    color:'#2a8a6a', sigil:'🧜'},
+  reed:       {name:'Casa Reed',        color:'#4a6a3a', sigil:'🦎'},
+  glover:     {name:'Casa Glover',      color:'#8a4a2a', sigil:'✊'},
+  tallhart:   {name:'Casa Tallhart',    color:'#6a8a6a', sigil:'🌲'},
+  cerwyn:     {name:'Casa Cerwyn',      color:'#5a5a7a', sigil:'🪓'},
+  hornwood:   {name:'Casa Hornwood',    color:'#9a7a3a', sigil:'🦌'},
+  dustin:     {name:'Casa Dustin',      color:'#8a7a5a', sigil:'🪓'},
+  ryswell:    {name:'Casa Ryswell',     color:'#6a3a3a', sigil:'🐴'},
+  flint:      {name:'Casa Flint',       color:'#6a7a8a', sigil:'🪨'},
+
+  /* ═══════════════════════════════════════════════════════
+     TIERRAS DE LOS RÍOS — Vasallos de Aguasdulces
+     ═══════════════════════════════════════════════════════ */
+  frey:       {name:'Casa Frey',        color:'#7a6a50', sigil:'🏰'},
+  blackwood:  {name:'Casa Blackwood',   color:'#2a2a3a', sigil:'🌳'},
+  bracken:    {name:'Casa Bracken',     color:'#8a4a2a', sigil:'🐴'},
+  mallister:  {name:'Casa Mallister',   color:'#5a3a7a', sigil:'🦅'},
+  darry:      {name:'Casa Darry',       color:'#3a5a3a', sigil:'🧑‍🌾'},
+  whent:      {name:'Casa Whent',       color:'#3a3a5a', sigil:'🦇'},
+  mooton:     {name:'Casa Mooton',      color:'#cc4444', sigil:'🐟'},
+  piper:      {name:'Casa Piper',       color:'#4a7acc', sigil:'💃'},
+  vance:      {name:'Casa Vance',       color:'#6a6a3a', sigil:'🐉'},
+  smallwood:  {name:'Casa Smallwood',   color:'#5a8a4a', sigil:'🌳'},
+
+  /* ═══════════════════════════════════════════════════════
+     EL VALLE — Vasallos del Nido de Águilas
+     ═══════════════════════════════════════════════════════ */
+  royce:      {name:'Casa Royce',       color:'#6a4a2a', sigil:'🛡️'},
+  waynwood:   {name:'Casa Waynwood',    color:'#3a7a3a', sigil:'🌲'},
+  corbray:    {name:'Casa Corbray',     color:'#5a5a8a', sigil:'⚔️'},
+  redfort:    {name:'Casa Redfort',     color:'#aa3a3a', sigil:'🏰'},
+  hunter:     {name:'Casa Hunter',      color:'#4a6a4a', sigil:'🏹'},
+  grafton:    {name:'Casa Grafton',     color:'#cc8a22', sigil:'🔥'},
+  baelish:    {name:'Casa Baelish',     color:'#5a7a6a', sigil:'🐦'},
+  templeton:  {name:'Casa Templeton',   color:'#6a8a9a', sigil:'⭐'},
+
+  /* ═══════════════════════════════════════════════════════
+     TIERRAS DEL OESTE — Vasallos de Roca Casterly
+     ═══════════════════════════════════════════════════════ */
+  clegane:    {name:'Casa Clegane',     color:'#5a5a3a', sigil:'🐕'},
+  payne:      {name:'Casa Payne',       color:'#7a6a5a', sigil:'💀'},
+  lefford:    {name:'Casa Lefford',     color:'#cc9a22', sigil:'☀️'},
+  marbrand:   {name:'Casa Marbrand',    color:'#cc5a22', sigil:'🔥'},
+  crakehall:  {name:'Casa Crakehall',   color:'#6a4a3a', sigil:'🐗'},
+  westerling: {name:'Casa Westerling',  color:'#8a8a5a', sigil:'🐚'},
+  swyft:      {name:'Casa Swyft',       color:'#4a6acc', sigil:'🐓'},
+  brax:       {name:'Casa Brax',        color:'#7a4a8a', sigil:'🦄'},
+  prester:    {name:'Casa Prester',     color:'#cc2222', sigil:'🐂'},
+  reyne:      {name:'Casa Reyne',       color:'#cc4444', sigil:'🦁'},
+  tarbeck:    {name:'Casa Tarbeck',     color:'#5a5a9a', sigil:'⭐'},
+  farman:     {name:'Casa Farman',      color:'#3a7a9a', sigil:'⛵'},
+
+  /* ═══════════════════════════════════════════════════════
+     EL DOMINIO — Vasallos de Altojardín
+     ═══════════════════════════════════════════════════════ */
+  hightower:  {name:'Casa Hightower',   color:'#8a8a9a', sigil:'🗼'},
+  redwyne:    {name:'Casa Redwyne',     color:'#8a2a5a', sigil:'🍇'},
+  tarly:      {name:'Casa Tarly',       color:'#4a6a3a', sigil:'🏹'},
+  florent:    {name:'Casa Florent',     color:'#cc8a44', sigil:'🦊'},
+  oakheart:   {name:'Casa Oakheart',    color:'#5a8a3a', sigil:'🌳'},
+  rowan:      {name:'Casa Rowan',       color:'#cc9a44', sigil:'🌳'},
+  fossoway:   {name:'Casa Fossoway',    color:'#4a9a4a', sigil:'🍎'},
+  crane:      {name:'Casa Crane',       color:'#4a7a7a', sigil:'🦢'},
+  caswell:    {name:'Casa Caswell',     color:'#cccc44', sigil:'🏰'},
+  ashford:    {name:'Casa Ashford',     color:'#cc8a22', sigil:'☀️'},
+  beesbury:   {name:'Casa Beesbury',    color:'#ccaa22', sigil:'🐝'},
+
+  /* ═══════════════════════════════════════════════════════
+     TIERRAS DE LA TORMENTA — Vasallos de Bastión de Tormentas
+     ═══════════════════════════════════════════════════════ */
+  dondarrion: {name:'Casa Dondarrion',  color:'#6a3a8a', sigil:'⚡'},
+  swann:      {name:'Casa Swann',       color:'#9a9a9a', sigil:'🦢'},
+  tarth:      {name:'Casa Tarth',       color:'#4a6acc', sigil:'⭐'},
+  selmy:      {name:'Casa Selmy',       color:'#8a6a3a', sigil:'🌾'},
+  caron:      {name:'Casa Caron',       color:'#cc8a44', sigil:'🎵'},
+  connington: {name:'Casa Connington',  color:'#cc3a3a', sigil:'🦅'},
+  estermont:  {name:'Casa Estermont',   color:'#3a8a3a', sigil:'🐢'},
+  penrose:    {name:'Casa Penrose',     color:'#6a6a6a', sigil:'🌙'},
+  trant:      {name:'Casa Trant',       color:'#5a7a5a', sigil:'🌹'},
+  wylde:      {name:'Casa Wylde',       color:'#3a5a8a', sigil:'🌊'},
+
+  /* ═══════════════════════════════════════════════════════
+     DORNE — Vasallos de Lanza del Sol
+     ═══════════════════════════════════════════════════════ */
+  dayne:      {name:'Casa Dayne',       color:'#7a5acc', sigil:'⭐'},
+  yronwood:   {name:'Casa Yronwood',    color:'#8a7a3a', sigil:'🏰'},
+  fowler:     {name:'Casa Fowler',      color:'#4a7a9a', sigil:'🦅'},
+  blackmont:  {name:'Casa Blackmont',   color:'#3a3a3a', sigil:'🏔️'},
+  manwoody:   {name:'Casa Manwoody',    color:'#6a4a5a', sigil:'💀'},
+  uller:      {name:'Casa Uller',       color:'#cc6a22', sigil:'🐍'},
+  qorgyle:    {name:'Casa Qorgyle',     color:'#8a3a3a', sigil:'🦂'},
+  allyrion:   {name:'Casa Allyrion',    color:'#ccaa44', sigil:'🤚'},
+  jordayne:   {name:'Casa Jordayne',    color:'#3a6a3a', sigil:'🪶'},
+  santagar:   {name:'Casa Santagar',    color:'#aa6a22', sigil:'🐱'},
+  toland:     {name:'Casa Toland',      color:'#7a7a3a', sigil:'🐉'},
+  wyl:        {name:'Casa Wyl',         color:'#5a5a5a', sigil:'🐍'},
+
+  /* ═══════════════════════════════════════════════════════
+     ISLAS DEL HIERRO — Vasallos de Pyke
+     ═══════════════════════════════════════════════════════ */
+  harlaw:     {name:'Casa Harlaw',      color:'#5a5a6a', sigil:'🦑'},
+  goodbrother:{name:'Casa Goodbrother', color:'#6a5a4a', sigil:'🪖'},
+  drumm:      {name:'Casa Drumm',       color:'#7a3a3a', sigil:'🦴'},
+  blacktyde:  {name:'Casa Blacktyde',   color:'#2a3a3a', sigil:'🌊'},
+  botley:     {name:'Casa Botley',      color:'#4a6a5a', sigil:'🐟'},
+  merlyn:     {name:'Casa Merlyn',      color:'#3a5a6a', sigil:'🧜'},
+  sparr:      {name:'Casa Sparr',       color:'#5a4a3a', sigil:'🪓'},
+  kenning:    {name:'Casa Kenning',     color:'#7a5a3a', sigil:'⛵'},
+
+  /* ═══════════════════════════════════════════════════════
+     TIERRAS DE LA CORONA — Casas de la región real
+     ═══════════════════════════════════════════════════════ */
+  velaryon:   {name:'Casa Velaryon',    color:'#3a8acc', sigil:'🐚'},
+  celtigar:   {name:'Casa Celtigar',    color:'#cc3a3a', sigil:'🦀'},
+  stokeworth: {name:'Casa Stokeworth',  color:'#5a8a5a', sigil:'🐑'},
+  rosby:      {name:'Casa Rosby',       color:'#cc7a44', sigil:'🟠'},
+  hayford:    {name:'Casa Hayford',     color:'#cccc7a', sigil:'🌾'},
+  massey:     {name:'Casa Massey',      color:'#6a3a6a', sigil:'🔱'},
+
+  /* ═══════════════════════════════════════════════════════
+     CASAS EXTINTAS / HISTÓRICAS
+     ═══════════════════════════════════════════════════════ */
+  gardener:   {name:'Casa Gardener',    color:'#3a7a3a', sigil:'🌳'},
+  durrandon:  {name:'Casa Durrandon',   color:'#8a7a3a', sigil:'🦌'},
+  hoare:      {name:'Casa Hoare',       color:'#3a3a4a', sigil:'⚡'},
+  casterly:   {name:'Casa Casterly',    color:'#ccaa44', sigil:'🦁'},
+  strong:     {name:'Casa Strong',      color:'#4a5a4a', sigil:'✋'},
+  blackfyre:  {name:'Casa Blackfyre',   color:'#aa2222', sigil:'🐉'},
+};
+
+const DEFAULT_CHARS = [
+// ══════════════════════════════════════════════════════════════════
+// PRE-CONQUISTA — Dinastía Targaryen en Rocadragón
+// ══════════════════════════════════════════════════════════════════
+{id:'aenar',     name:'Aenar Targaryen', house:'targaryen', gender:'m', gen:-17, status:'dead',
+ title:'Señor del Feudo Franco de Rocadragón',
+ desc:'Escuchó la profecía de su hija Daenys y trasladó a toda su familia de Valyria a Rocadragón, salvándolos de la Maldición. Fundador de la dinastía en Westeros.'},
+{id:'gaemon_g',  name:'Gaemon Targaryen', house:'targaryen', gender:'m', gen:-16, status:'dead',
+ title:'Gaemon el Glorioso',
+ desc:'Hijo de Aenar. Señor de Rocadragón. Conocido como "el Glorioso" por su gobierno sabio.'},
+{id:'daenys',    name:'Daenys Targaryen', house:'targaryen', gender:'f', gen:-16, status:'dead',
+ title:'Daenys la Soñadora',
+ desc:'Hija de Aenar. Profetisa que predijo la Maldición de Valyria en sus sueños de dragón, salvando a la familia Targaryen.'},
+{id:'aerion_t',  name:'Aerion Targaryen', house:'targaryen', gender:'m', gen:-13, status:'dead',
+ title:'Señor de Rocadragón',
+ desc:'Padre de Aegon el Conquistador, Visenya y Rhaenys. Último señor Targaryen antes de la Conquista.'},
+{id:'valaena',   name:'Valaena Velaryon', house:'velaryon', gender:'f', gen:-13, status:'dead',
+ title:'Lady de Rocadragón',
+ desc:'Esposa de Aerion y madre de Aegon I, Visenya y Rhaenys. De la Casa Velaryon de Marcaderiva.'},
+
+// ── CONQUISTA DE AEGON (gen -12) ──
+{id:'aegon1',    name:'Aegon I Targaryen', house:'targaryen', gender:'m', gen:-12, status:'dead',
+ title:'Aegon el Conquistador, Rey de los Siete Reinos',
+ desc:'Unificó seis de los siete reinos con sus dragones Balerion, Vhagar y Meraxes. Forjó el Trono de Hierro con las espadas de sus enemigos.'},
+{id:'visenya',   name:'Visenya Targaryen', house:'targaryen', gender:'f', gen:-12, status:'dead',
+ title:'Reina de los Siete Reinos',
+ desc:'Hermana mayor y esposa de Aegon I. Guerrera temible y jinete de Vhagar. Creó la Guardia Real.'},
+{id:'rhaenys_c', name:'Rhaenys Targaryen', house:'targaryen', gender:'f', gen:-12, status:'dead',
+ title:'Reina de los Siete Reinos',
+ desc:'Hermana menor y esposa favorita de Aegon I. Jinete de Meraxes. Murió en Dorne cuando Meraxes fue derribada.'},
+{id:'orys_b',    name:'Orys Baratheon', house:'baratheon', gender:'m', gen:-12, status:'dead',
+ title:'Señor de Bastión de Tormentas, Mano del Rey',
+ desc:'Medio hermano bastardo de Aegon I y su mejor general. Fundador de la Casa Baratheon tras derrotar a Argilac el Arrogante y casarse con su hija Argella.'},
+{id:'argella',   name:'Argella Durrandon', house:'durrandon', gender:'f', gen:-12, status:'dead',
+ title:'Última Reina de la Tormenta',
+ desc:'Hija de Argilac el Arrogante. Fue entregada a Orys Baratheon, fundando la línea Baratheon en Bastión de Tormentas.'},
+{id:'torrhen_s', name:'Torrhen Stark', house:'stark', gender:'m', gen:-12, status:'dead',
+ title:'El Rey que se Arrodilló',
+ desc:'Último Rey del Norte independiente. Se arrodilló ante Aegon I para salvar a su pueblo de los dragones.'},
+{id:'mern_g',    name:'Mern IX Gardener', house:'gardener', gender:'m', gen:-12, status:'dead',
+ title:'Último Rey del Dominio',
+ desc:'Murió en el Campo de Fuego junto a su dinastía cuando los tres dragones de Aegon quemaron su ejército.'},
+{id:'harren_h',  name:'Harren Hoare', house:'hoare', gender:'m', gen:-12, status:'dead',
+ title:'Harren el Negro, Rey de las Islas y los Ríos',
+ desc:'Construyó Harrenhal, la fortaleza más grande de Westeros. Murió quemado por Balerion dentro de su propia torre.'},
+
+// ── HIJOS DE AEGON I (gen -11) ──
+{id:'aenys1',    name:'Aenys I Targaryen', house:'targaryen', gender:'m', gen:-11, status:'dead',
+ title:'Rey de los Siete Reinos',
+ desc:'Primer hijo de Aegon I y Rhaenys. Rey débil e indeciso. Jinete de Quicksilver. Murió joven.'},
+{id:'maegor1',   name:'Maegor I Targaryen', house:'targaryen', gender:'m', gen:-11, status:'dead',
+ title:'Maegor el Cruel',
+ desc:'Hijo de Aegon I y Visenya. Usurpó el trono. Cruel y despiadado. Construyó la Fortaleza Roja. Fue encontrado muerto en el Trono de Hierro.'},
+{id:'alyssa_v',  name:'Alyssa Velaryon', house:'velaryon', gender:'f', gen:-11, status:'dead',
+ title:'Reina de los Siete Reinos',
+ desc:'Esposa de Aenys I. Madre de Jaehaerys I, entre otros. Sobrevivió al reinado de Maegor.'},
+
+// ── JAEHAERYS I (gen -10) ──
+{id:'jaehaerys1',name:'Jaehaerys I Targaryen', house:'targaryen', gender:'m', gen:-10, status:'dead',
+ title:'El Viejo Rey, El Conciliador',
+ desc:'El rey más longevo de Westeros (55 años de reinado). Sabio y justo. Construyó el Camino Real. Jinete de Vermithor.'},
+{id:'alysanne',  name:'Alysanne Targaryen', house:'targaryen', gender:'f', gen:-10, status:'dead',
+ title:'La Buena Reina Alysanne',
+ desc:'Esposa y hermana de Jaehaerys I. Amada por el pueblo. Abolió el derecho de pernada. Jinete de Silverwing.'},
+
+// ── HIJOS DE JAEHAERYS (gen -9) ──
+{id:'aemon_j',   name:'Aemon Targaryen', house:'targaryen', gender:'m', gen:-9, status:'dead',
+ title:'Príncipe de Rocadragón',
+ desc:'Hijo mayor de Jaehaerys I. Heredero al trono. Murió antes que su padre, lo que provocó el Gran Consejo de 101.'},
+{id:'baelon_t',  name:'Baelon Targaryen', house:'targaryen', gender:'m', gen:-9, status:'dead',
+ title:'Príncipe de la Primavera',
+ desc:'Segundo hijo de Jaehaerys I. Jinete de Vhagar. Padre de Viserys I y Daemon. Murió antes que su padre.'},
+{id:'jocelyn_b', name:'Jocelyn Baratheon', house:'baratheon', gender:'f', gen:-9, status:'dead',
+ title:'Princesa',
+ desc:'Esposa del príncipe Aemon. Madre de Rhaenys "la Reina que Nunca Fue".'},
+{id:'otto_h',    name:'Otto Hightower', house:'hightower', gender:'m', gen:-9, status:'dead',
+ title:'Mano del Rey',
+ desc:'Mano del Rey durante el reinado de Viserys I. Padre de Alicent. Manipulador político que impulsó a sus nietos al trono.'},
+{id:'grover_t',  name:'Grover Tully', house:'tully', gender:'m', gen:-9, status:'dead',
+ title:'Señor de Aguasdulces',
+ desc:'Señor de Aguasdulces durante el reinado de Viserys I y la Danza de los Dragones.'},
+
+// ── ERA DE LA CASA DEL DRAGÓN (gen -8) ──
+{id:'viserys1',  name:'Viserys I Targaryen', house:'targaryen', gender:'m', gen:-8, status:'dead',
+ title:'Rey de los Siete Reinos',
+ desc:'Elegido rey por el Gran Consejo de 101. Amable pero débil. Su indecisión provocó la Danza de los Dragones. Jinete de Balerion.'},
+{id:'daemon_t',  name:'Daemon Targaryen', house:'targaryen', gender:'m', gen:-8, status:'dead',
+ title:'El Príncipe Pícaro',
+ desc:'Hermano de Viserys I. Guerrero temible y jinete de Caraxes. Se casó con Rhaenyra. Murió luchando contra Aemond sobre el Ojo de Dioses.'},
+{id:'rhaenys_q', name:'Rhaenys Targaryen', house:'targaryen', gender:'f', gen:-8, status:'dead',
+ title:'La Reina que Nunca Fue',
+ desc:'Hija de Aemon. Fue rechazada como heredera en el Gran Consejo de 101 por ser mujer. Jinete de Meleys. Murió en Reposo del Grajo.'},
+{id:'corlys_v',  name:'Corlys Velaryon', house:'velaryon', gender:'m', gen:-8, status:'dead',
+ title:'La Serpiente Marina, Señor de las Mareas',
+ desc:'El mayor marinero de la historia de Westeros. Esposo de Rhaenys. Cabeza del bando Negro durante la Danza.'},
+{id:'aemma_a',   name:'Aemma Arryn', house:'arryn', gender:'f', gen:-8, status:'dead',
+ title:'Reina de los Siete Reinos',
+ desc:'Primera esposa de Viserys I. Madre de Rhaenyra. Murió en un parto difícil.'},
+{id:'alicent_h', name:'Alicent Hightower', house:'hightower', gender:'f', gen:-8, status:'dead',
+ title:'Reina de los Siete Reinos',
+ desc:'Segunda esposa de Viserys I. Hija de Otto Hightower. Líder del bando Verde en la Danza de los Dragones.'},
+{id:'lyonel_s',  name:'Lyonel Strong', house:'strong', gender:'m', gen:-8, status:'dead',
+ title:'Señor de Harrenhal, Mano del Rey',
+ desc:'Señor de Harrenhal y Mano del Rey. Padre de Harwin y Larys. Murió en el incendio de Harrenhal.'},
+{id:'jason_l',   name:'Jason Lannister', house:'lannister', gender:'m', gen:-8, status:'dead',
+ title:'Señor de Roca Casterly',
+ desc:'Señor de Roca Casterly durante la Danza. Luchó por los Verdes. Murió en batalla.'},
+{id:'borros_b',  name:'Borros Baratheon', house:'baratheon', gender:'m', gen:-8, status:'dead',
+ title:'Señor de Bastión de Tormentas',
+ desc:'Señor de Bastión de Tormentas durante la Danza. Apoyó a los Verdes.'},
+{id:'dalton_g',  name:'Dalton Greyjoy', house:'greyjoy', gender:'m', gen:-8, status:'dead',
+ title:'El Kraken Rojo',
+ desc:'Señor de las Islas del Hierro durante la Danza. Apoyó a los Negros. Temido pirata y saqueador.'},
+{id:'cregan_s',  name:'Cregan Stark', house:'stark', gender:'m', gen:-8, status:'dead',
+ title:'Señor de Invernalia, Mano del Rey',
+ desc:'Señor de Invernalia. Marchó al sur para apoyar a Rhaenyra. Llegó tarde pero administró justicia en la "Hora del Lobo".'},
+{id:'jeyne_a',   name:'Jeyne Arryn', house:'arryn', gender:'f', gen:-8, status:'dead',
+ title:'La Doncella del Valle',
+ desc:'Señora del Nido de Águilas durante la Danza. Apoyó a los Negros.'},
+
+// ── HIJOS DE VISERYS I — LA DANZA (gen -7) ──
+{id:'rhaenyra',  name:'Rhaenyra Targaryen', house:'targaryen', gender:'f', gen:-7, status:'dead',
+ title:'Reina de los Siete Reinos (disputado)',
+ desc:'Hija de Viserys I. Nombrada heredera pero le fue arrebatado el trono por su medio hermano Aegon II. Jinete de Syrax. Fue devorada por Sunfyre.'},
+{id:'aegon2',    name:'Aegon II Targaryen', house:'targaryen', gender:'m', gen:-7, status:'dead',
+ title:'Rey de los Siete Reinos (disputado)',
+ desc:'Hijo de Viserys I y Alicent. Usurpó el trono de Rhaenyra. Jinete de Sunfyre. Fue envenenado.'},
+{id:'helaena',   name:'Helaena Targaryen', house:'targaryen', gender:'f', gen:-7, status:'dead',
+ title:'Reina de los Siete Reinos',
+ desc:'Hija de Viserys I y Alicent. Esposa de Aegon II. Sufrió la tragedia de "Sangre y Queso". Se suicidó.'},
+{id:'aemond',    name:'Aemond Targaryen', house:'targaryen', gender:'m', gen:-7, status:'dead',
+ title:'Aemond Ojo Único',
+ desc:'Hijo de Viserys I y Alicent. Jinete de Vhagar. Perdió un ojo de niño. Mató a Lucerys. Murió luchando contra Daemon sobre el Ojo de Dioses.'},
+{id:'daeron_d',  name:'Daeron Targaryen', house:'targaryen', gender:'m', gen:-7, status:'dead',
+ title:'Daeron el Audaz',
+ desc:'Hijo menor de Viserys I y Alicent. Jinete de Tessarion. Murió en la segunda batalla de Tumbleton.'},
+{id:'laenor_v',  name:'Laenor Velaryon', house:'velaryon', gender:'m', gen:-7, status:'dead',
+ title:'Príncipe consorte',
+ desc:'Hijo de Corlys y Rhaenys. Primer esposo de Rhaenyra. Jinete de Seasmoke. Oficialmente muerto, aunque hay rumores de su escape.'},
+{id:'laena_v',   name:'Laena Velaryon', house:'velaryon', gender:'f', gen:-7, status:'dead',
+ title:'Lady Velaryon',
+ desc:'Hija de Corlys y Rhaenys. Jinete de Vhagar. Se casó con Daemon. Murió en un parto difícil.'},
+{id:'harwin_s',  name:'Harwin Strong', house:'strong', gender:'m', gen:-7, status:'dead',
+ title:'Harwin Rompehuesos',
+ desc:'Hijo de Lyonel Strong. Amante de Rhaenyra y verdadero padre de Jacaerys, Lucerys y Joffrey. Murió en el incendio de Harrenhal.'},
+{id:'larys_s',   name:'Larys Strong', house:'strong', gender:'m', gen:-7, status:'dead',
+ title:'Larys Patizambo, Señor de Harrenhal',
+ desc:'Hijo de Lyonel Strong. Maestro de susurros. Manipulador despiadado. Ejecutado por Cregan Stark.'},
+{id:'kermit_t',  name:'Kermit Tully', house:'tully', gender:'m', gen:-7, status:'dead',
+ title:'Señor de Aguasdulces',
+ desc:'Joven señor de Aguasdulces. Luchó por los Negros en la Danza. Héroe de la batalla que acabó la guerra.'},
+
+// ── HIJOS DE LA DANZA (gen -6) ──
+{id:'jacaerys',  name:'Jacaerys Velaryon', house:'velaryon', gender:'m', gen:-6, status:'dead',
+ title:'Príncipe de Rocadragón',
+ desc:'Hijo mayor de Rhaenyra (en realidad de Harwin Strong). Jinete de Vermax. Murió en la Batalla del Gaznate.'},
+{id:'lucerys',   name:'Lucerys Velaryon', house:'velaryon', gender:'m', gen:-6, status:'dead',
+ title:'Señor de Marcaderiva',
+ desc:'Segundo hijo de Rhaenyra. Jinete de Arrax. Asesinado por Aemond y Vhagar sobre Bastión de Tormentas.'},
+{id:'aegon3',    name:'Aegon III Targaryen', house:'targaryen', gender:'m', gen:-6, status:'dead',
+ title:'El Quebrantadragones, Rey de los Siete Reinos',
+ desc:'Hijo de Rhaenyra y Daemon. Rey tras la Danza. Odiaba a los dragones por haber visto cómo devoraron a su madre. Bajo su reinado se extinguieron los dragones.'},
+{id:'viserys2',  name:'Viserys II Targaryen', house:'targaryen', gender:'m', gen:-6, status:'dead',
+ title:'Rey de los Siete Reinos',
+ desc:'Hijo de Rhaenyra y Daemon. Fue cautivo en Lys durante años. Gobernó como Mano antes de ser rey. Posiblemente envenenado por su hijo.'},
+{id:'baela_t',   name:'Baela Targaryen', house:'targaryen', gender:'f', gen:-6, status:'dead',
+ title:'Princesa',
+ desc:'Hija de Daemon y Laena Velaryon. Jinete de Moondancer. Luchó valientemente durante la Danza.'},
+{id:'rhaena_d',  name:'Rhaena Targaryen', house:'targaryen', gender:'f', gen:-6, status:'dead',
+ title:'Princesa',
+ desc:'Hija de Daemon y Laena Velaryon. Hermana gemela de Baela. Cuidó los últimos huevos de dragón.'},
+{id:'jaehaera',  name:'Jaehaera Targaryen', house:'targaryen', gender:'f', gen:-6, status:'dead',
+ title:'Reina de los Siete Reinos',
+ desc:'Hija de Aegon II y Helaena. Se casó con Aegon III. Murió joven en circunstancias sospechosas.'},
+{id:'larra_r',   name:'Larra Rogare', house:'targaryen', gender:'f', gen:-6, status:'dead',
+ title:'Princesa consorte',
+ desc:'Esposa lysena de Viserys II. Madre de Aegon IV. Abandonó Westeros al no poder soportar la corte.'},
+
+// ── POST-DANZA (gen -5) ──
+{id:'daeron1',   name:'Daeron I Targaryen', house:'targaryen', gender:'m', gen:-5, status:'dead',
+ title:'El Joven Dragón, Rey de los Siete Reinos',
+ desc:'Hijo de Aegon III. Conquistó Dorne a los 14 años. Murió a los 18 en la traición que perdió Dorne.'},
+{id:'baelor1',   name:'Baelor I Targaryen', house:'targaryen', gender:'m', gen:-5, status:'dead',
+ title:'Baelor el Santo, Rey de los Siete Reinos',
+ desc:'Hijo de Aegon III. Rey piadoso que construyó el Gran Septo de Baelor. Murió de inanición por sus extremos ayunos religiosos.'},
+{id:'aegon4',    name:'Aegon IV Targaryen', house:'targaryen', gender:'m', gen:-5, status:'dead',
+ title:'Aegon el Indigno, Rey de los Siete Reinos',
+ desc:'Hijo de Viserys II. El peor rey Targaryen. Legitimó a todos sus bastardos en su lecho de muerte, sembrando las semillas de las Rebeliones Blackfyre.'},
+{id:'naerys',    name:'Naerys Targaryen', house:'targaryen', gender:'f', gen:-5, status:'dead',
+ title:'Reina de los Siete Reinos',
+ desc:'Hermana y esposa de Aegon IV. Devota y delicada. Se rumoraba que su verdadero amor era su hermano Aemon.'},
+{id:'aemon_dk',  name:'Aemon Targaryen', house:'targaryen', gender:'m', gen:-5, status:'dead',
+ title:'El Caballero Dragón',
+ desc:'Hermano de Aegon IV. Considerado el mejor caballero de su época. Murió defendiendo a su hermano de un asesino.'},
+
+// ── ERA BLACKFYRE (gen -4) ──
+{id:'daeron2',   name:'Daeron II Targaryen', house:'targaryen', gender:'m', gen:-4, status:'dead',
+ title:'Daeron el Bueno, Rey de los Siete Reinos',
+ desc:'Hijo de Aegon IV. Rey sabio que unió Dorne al reino mediante matrimonio. Enfrentó la Primera Rebelión Blackfyre.'},
+{id:'myriah_m',  name:'Myriah Martell', house:'martell', gender:'f', gen:-4, status:'dead',
+ title:'Reina de los Siete Reinos',
+ desc:'Princesa dorniense. Esposa de Daeron II. Su matrimonio unió Dorne a los Siete Reinos pacíficamente.'},
+{id:'daemon_bf', name:'Daemon I Blackfyre', house:'blackfyre', gender:'m', gen:-4, status:'dead',
+ title:'El Rey Bastardo',
+ desc:'Hijo bastardo de Aegon IV. Recibió la espada Blackfyre. Lideró la Primera Rebelión Blackfyre. Murió en la Batalla del Campo Hierbarroja.'},
+{id:'aegor_r',   name:'Aegor Rivers', house:'blackfyre', gender:'m', gen:-4, status:'dead',
+ title:'Aceroamargo',
+ desc:'Hijo bastardo de Aegon IV. Fundó la Compañía Dorada. Apoyó las Rebeliones Blackfyre desde el exilio en Essos.'},
+{id:'brynden_r', name:'Brynden Rivers', house:'targaryen', gender:'m', gen:-4, status:'dead',
+ title:'Cuervo de Sangre, Lord Comandante de la Guardia de la Noche',
+ desc:'Hijo bastardo de Aegon IV. Albino y tuerto. Mano del Rey y maestro de espías. Acabó como el Cuervo de Tres Ojos más allá del Muro.'},
+
+// ── HIJOS DE DAERON II (gen -3) ──
+{id:'baelor_bp', name:'Baelor Targaryen', house:'targaryen', gender:'m', gen:-3, status:'dead',
+ title:'Baelor Rompe Lanzas',
+ desc:'Hijo mayor de Daeron II. El mejor príncipe de su generación. Murió en un juicio por combate en Ashford defendiendo a Dunk el Alto.'},
+{id:'aerys1',    name:'Aerys I Targaryen', house:'targaryen', gender:'m', gen:-3, status:'dead',
+ title:'Rey de los Siete Reinos',
+ desc:'Hijo de Daeron II. Rey erudito y distante. Dejó gobernar a su Mano Brynden Rivers.'},
+{id:'maekar1',   name:'Maekar I Targaryen', house:'targaryen', gender:'m', gen:-3, status:'dead',
+ title:'Rey de los Siete Reinos',
+ desc:'Cuarto hijo de Daeron II. Guerrero formidable. Mató accidentalmente a su hermano Baelor en Ashford. Murió en batalla aplastando una rebelión.'},
+{id:'dyanna_d',  name:'Dyanna Dayne', house:'dayne', gender:'f', gen:-3, status:'dead',
+ title:'Princesa consorte',
+ desc:'Esposa de Maekar I. De la Casa Dayne de Campoestrella. Madre de Aegon V y Maester Aemon.'},
+{id:'daemon_bf2',name:'Daemon II Blackfyre', house:'blackfyre', gender:'m', gen:-3, status:'dead',
+ title:'Pretendiente Blackfyre',
+ desc:'Hijo de Daemon I Blackfyre. Lideró la Segunda Rebelión Blackfyre disfrazado de caballero misterioso.'},
+
+// ── ERA DE EGG (gen -2) ──
+{id:'aegon5',    name:'Aegon V Targaryen', house:'targaryen', gender:'m', gen:-2, status:'dead',
+ title:'Egg, Rey de los Siete Reinos',
+ desc:'Cuarto hijo de Maekar I. Escudero de Ser Duncan el Alto. Rey amado por el pueblo. Murió en la Tragedia de Refugio Estival.'},
+{id:'aemon_m',   name:'Aemon Targaryen', house:'targaryen', gender:'m', gen:-2, status:'dead',
+ title:'Maestre Aemon de la Guardia de la Noche',
+ desc:'Hermano mayor de Aegon V. Renunció al trono para ser maestre. Sirvió en la Guardia de la Noche más de 60 años. Murió a los 102 años.'},
+{id:'betha_b',   name:'Betha Blackwood', house:'targaryen', gender:'f', gen:-2, status:'dead',
+ title:'Reina de los Siete Reinos',
+ desc:'Esposa de Aegon V. De la Casa Blackwood. Murió junto a su esposo en la Tragedia de Refugio Estival.'},
+{id:'maelys_bf', name:'Maelys Blackfyre', house:'blackfyre', gender:'m', gen:-2, status:'dead',
+ title:'Maelys el Monstruoso',
+ desc:'Último pretendiente Blackfyre. Capitán de la Compañía Dorada. Murió a manos de Barristan Selmy en los Peldaños de Piedra.'},
+{id:'reynard_r', name:'Reynard Reyne', house:'reyne', gender:'m', gen:-2, status:'dead',
+ title:'Señor de Castamere',
+ desc:'Señor de la Casa Reyne. Se rebeló contra Tytos Lannister. Fue exterminado por Tywin, inspirando "Las Lluvias de Castamere".'},
+
+// ── PRE-SERIE (gen -1) ──
+{id:'jaehaerys2',name:'Jaehaerys II Targaryen', house:'targaryen', gender:'m', gen:-1, status:'dead',
+ title:'Rey de los Siete Reinos',
+ desc:'Hijo de Aegon V. Rey enfermizo pero capaz. Reinó solo tres años. Padre de Aerys II y Rhaella.'},
+{id:'shaera',    name:'Shaera Targaryen', house:'targaryen', gender:'f', gen:-1, status:'dead',
+ title:'Reina de los Siete Reinos',
+ desc:'Hermana y esposa de Jaehaerys II. Se casaron en secreto por amor.'},
+{id:'duncan_t',  name:'Duncan Targaryen', house:'targaryen', gender:'m', gen:-1, status:'dead',
+ title:'El Príncipe de las Libélulas',
+ desc:'Hijo mayor de Aegon V. Renunció a la herencia al trono por amor a Jenny de Piedrasviejas. Murió en la Tragedia de Refugio Estival.'},
+
+// ══════════════════════════════════════════════════════════════════
+// ERA DE LA SERIE — GEN 0, 1, 2 (personajes originales + nuevos)
+// ══════════════════════════════════════════════════════════════════
+
+// ── GEN 0 ──────────────────────────────────────────────────────
+{id:'aerys',    name:'Aerys II Targaryen', house:'targaryen', gender:'m', gen:0, status:'dead',
+ title:'El Rey Loco, Rey de los Siete Reinos',
+ desc:'El decimoséptimo rey Targaryen. Su locura y paranoia desencadenaron la Rebelión de Robert. Fue asesinado por Jaime Lannister para salvar Desembarco del Rey de sus depósitos de fuego valyrio.'},
+{id:'rhaella',  name:'Rhaella Targaryen', house:'targaryen', gender:'f', gen:0, status:'dead',
+ title:'Reina de los Siete Reinos',
+ desc:'Hermana y esposa de Aerys II. Sufrió los abusos de su marido durante años. Murió durante una terrible tormenta en Rocadragón al dar a luz a Daenerys.'},
+{id:'rickard',  name:'Rickard Stark', house:'stark', gender:'m', gen:0, status:'dead',
+ title:'Señor de Invernalia',
+ desc:'Padre de Eddard, Benjen y Lyanna. Fue quemado vivo dentro de su armadura por orden del Rey Loco Aerys, desencadenando la Rebelión de Robert Baratheon.'},
+{id:'lyarra',   name:'Lyarra Stark', house:'stark', gender:'f', gen:0, status:'dead',
+ title:'Lady de Invernalia',
+ desc:'Esposa de Rickard Stark. Madre de Eddard, Benjen y Lyanna. Murió cuando sus hijos eran aún jóvenes.'},
+{id:'tywin',    name:'Tywin Lannister', house:'lannister', gender:'m', gen:0, status:'dead',
+ title:'Señor de Roca Casterly, Mano del Rey',
+ desc:'El hombre más poderoso de Westeros. Estratega brillante que restauró la grandeza Lannister. Frío y calculador, capaz de orquestar la Boda Roja. Asesinado por su propio hijo Tyrion en el baño.'},
+{id:'joanna',   name:'Joanna Lannister', house:'lannister', gender:'f', gen:0, status:'dead',
+ title:'Lady de Roca Casterly',
+ desc:'Esposa de Tywin. Era la única persona que Tywin amaba de verdad. Murió dando a luz a Tyrion, lo que explica parte del odio de Tywin hacia él.'},
+{id:'steffon',  name:'Steffon Baratheon', house:'baratheon', gender:'m', gen:0, status:'dead',
+ title:'Señor de Bastión de Tormentas',
+ desc:'Padre de Robert, Stannis y Renly. Murió en un naufragio frente a las murallas de Bastión de Tormentas mientras sus hijos miraban desde la orilla.'},
+{id:'cassana',  name:'Cassana Estermont', house:'baratheon', gender:'f', gen:0, status:'dead',
+ title:'Lady de Bastión de Tormentas',
+ desc:'Esposa de Steffon y madre de Robert, Stannis y Renly. Murió en el mismo naufragio que su esposo.'},
+{id:'hoster',   name:'Hoster Tully', house:'tully', gender:'m', gen:0, status:'dead',
+ title:'Señor del Aguasdulces',
+ desc:'Lord del Aguasdulces. Padre de Catelyn, Lysa y Edmure. Arquitecto de alianzas clave antes de la Rebelión. Murió de enfermedad durante la Guerra de los Cinco Reyes.'},
+{id:'minisa',   name:'Minisa Whent', house:'tully', gender:'f', gen:0, status:'dead',
+ title:'Lady del Aguasdulces',
+ desc:'Esposa de Hoster Tully. Madre de Catelyn, Lysa y Edmure. Murió en un parto difícil.'},
+{id:'olenna',   name:'Olenna Tyrell', house:'tyrell', gender:'f', gen:0, status:'dead',
+ title:'La Reina de las Espinas',
+ desc:'Matriarca de la Casa Tyrell. Mente brillante y lengua afilada. Ordenó el envenenamiento de Joffrey para proteger a su nieta Margaery. Confesó su crimen a Jaime antes de morir envenenada por él.'},
+{id:'mace',     name:'Mace Tyrell', house:'tyrell', gender:'m', gen:0, status:'dead',
+ title:'Señor de Altojardín, Mano del Rey',
+ desc:'Señor de la Casa Tyrell. Vanidoso e incompetente, pero políticamente importante. Su casa aportó el grano y los ejércitos que salvaron Desembarco del Rey. Murió en la explosión del Septo de Baelor.'},
+{id:'jon_arryn',name:'Jon Arryn', house:'arryn', gender:'m', gen:0, status:'dead',
+ title:'Señor del Nido de Águilas, Mano del Rey',
+ desc:'El primer Lord Comandante de los Guardianes del Norte y Mano de Robert Baratheon. Fue quien crió a Ned Stark y Robert Baratheon. Su muerte misteriosa desencadenó los eventos de la serie. Envenenado por Lysa a instancias de Meñique.'},
+{id:'balon',    name:'Balon Greyjoy', house:'greyjoy', gender:'m', gen:0, status:'dead',
+ title:'Señor de las Islas del Hierro, Rey del Mar',
+ desc:'Señor de las Islas del Hierro. Inició una rebelión fallida contra Robert hace 10 años. Reaparece proclamándose Rey cuando los Cinco Reyes luchan entre sí. Murió misteriosamente (en los libros, asesinado por Euron).'},
+{id:'alannys',  name:'Alannys Harlaw', house:'greyjoy', gender:'f', gen:0, status:'unknown',
+ title:'Lady de las Islas del Hierro',
+ desc:'Esposa de Balon Greyjoy y madre de Rodrik, Maron, Yara y Theon. Enloqueció de dolor tras perder a sus hijos mayores en la rebelión y la entrega de Theon.'},
+{id:'roose',    name:'Roose Bolton', house:'bolton', gender:'m', gen:0, status:'dead',
+ title:'Señor del Dreadfort, Guardián del Norte',
+ desc:'Señor de la Casa Bolton. Frío y calculador. Traicionó a Robb Stark en la Boda Roja. Fue asesinado por su propio hijo bastardo Ramsay cuando su esposa Walda dio a luz a un hijo legítimo.'},
+{id:'walder',   name:'Walder Frey', house:'frey', gender:'m', gen:0, status:'dead',
+ title:'Señor del Cruce',
+ desc:'El anciano señor del Cruce, con más de 90 años y docenas de hijos. Organizó la Boda Roja que acabó con Robb Stark, Catelyn Tully y miles de soldados norteños. Asesinado por Arya Stark.'},
+{id:'doran',    name:'Doran Martell', house:'martell', gender:'m', gen:0, status:'dead',
+ title:'Príncipe de Dorne',
+ desc:'Señor de Dorne. Hermano mayor de Elia y Oberyn Martell. Prefiere la diplomacia a la guerra. Tenía un plan secreto de décadas para vengar a su hermana Elia. Asesinado por Ellaria Sand y las Serpientes de Arena.'},
+
+// ── GEN 1 ──────────────────────────────────────────────────────
+{id:'ned',      name:'Eddard Stark', house:'stark', gender:'m', gen:1, status:'dead',
+ title:'Lord de Invernalia, Mano del Rey',
+ desc:'El honor personificado. Descubrió que los hijos de Cersei eran ilegítimos y fue traicionado. Ejecutado en el Septo de Baelor por orden de Joffrey, desencadenando la Guerra de los Cinco Reyes.'},
+{id:'catelyn',  name:'Catelyn Tully', house:'tully', gender:'f', gen:1, status:'dead',
+ title:'Lady de Invernalia',
+ desc:'Hija del lord del Aguasdulces. Esposa de Eddard y madre de cinco hijos. Incansable defensora de su familia. Asesinada en la Boda Roja junto a su hijo Robb.'},
+{id:'lyanna',   name:'Lyanna Stark', house:'stark', gender:'f', gen:1, status:'dead',
+ title:'Lady de Invernalia',
+ desc:'La más bella del Norte. Prometida de Robert. Se casó en secreto con Rhaegar Targaryen. Murió en la Torre de la Alegría tras dar a luz a Jon Snow, pidiendo a Ned que lo protegiera.'},
+{id:'benjen',   name:'Benjen Stark', house:'stark', gender:'m', gen:1, status:'dead',
+ title:'Primer Guardabosque de la Guardia de la Noche',
+ desc:'Hermano menor de Eddard. Desapareció más allá del Muro. Regresó como un ser a medias entre vivo y muerto, salvando a Jon Snow. Murió definitivamente al perder la magia que lo mantenía.'},
+{id:'robert',   name:'Robert Baratheon', house:'baratheon', gender:'m', gen:1, status:'dead',
+ title:'Rey de los Siete Reinos',
+ desc:'El guerrero que derrocó a los Targaryen. Amó a Lyanna Stark toda su vida. Tras el trono se convirtió en un hombre de excesos. Murió de heridas de un jabalí en una cacería manipulada por Cersei.'},
+{id:'cersei',   name:'Cersei Lannister', house:'lannister', gender:'f', gen:1, status:'dead',
+ title:'Reina de los Siete Reinos',
+ desc:'Gemela de Jaime y su amante. Reina por matrimonio con Robert, aunque sus hijos son de Jaime. Inteligente y despiadada. Murió aplastada por escombros cuando Drogon destruyó el Castillo de Roca.'},
+{id:'jaime',    name:'Jaime Lannister', house:'lannister', gender:'m', gen:1, status:'dead',
+ title:'El Matarreyes, Caballero de la Guardia Real',
+ desc:'Gemelo de Cersei. Mató al Rey Loco para salvar Desembarco del Rey, ganándose el apodo "Matarreyes". Perdió la mano. Mostró una notable redención moral. Murió junto a Cersei bajo los escombros.'},
+{id:'tyrion',   name:'Tyrion Lannister', house:'lannister', gender:'m', gen:1, status:'alive',
+ title:'La Mano del Rey',
+ desc:'El más inteligente de la familia Lannister. Mató a su padre con una ballesta. Fue Mano de Daenerys y luego elegido Mano del Rey Bran. "Un Lannister siempre paga sus deudas."'},
+{id:'rhaegar',  name:'Rhaegar Targaryen', house:'targaryen', gender:'m', gen:1, status:'dead',
+ title:'Príncipe de Rocadragón',
+ desc:'Hijo mayor de Aerys. Guerrero, poeta y músico de leyenda. Se casó en secreto con Lyanna Stark, siendo el verdadero padre de Jon Snow. Murió en la Batalla del Tridente a manos de Robert Baratheon.'},
+{id:'viserys',  name:'Viserys Targaryen', house:'targaryen', gender:'m', gen:1, status:'dead',
+ title:'El Rey Mendigo',
+ desc:'Segundo hijo de Aerys. Obsesionado con recuperar el Trono de Hierro. Vendió a su hermana a Khal Drogo. Murió cuando Drogo le vertió oro fundido en la cabeza: "una corona dorada para un rey mendigo".'},
+{id:'daenerys', name:'Daenerys Targaryen', house:'targaryen', gender:'f', gen:1, status:'dead',
+ title:'Madre de Dragones, Khaleesi, Breaker of Chains',
+ desc:'La Tormenta Nacida. Liberó esclavos, cruzó el mar Angosto con tres dragones y conquistó Desembarco del Rey. Asesinada por Jon Snow tras quemar la ciudad con Drogon.'},
+{id:'stannis',  name:'Stannis Baratheon', house:'baratheon', gender:'m', gen:1, status:'dead',
+ title:'El Rey Legítimo, Señor de Rocadragón',
+ desc:'El más capaz y rígido de los hermanos Baratheon. Seguidor de R\'hllor. Sacrificó a su propia hija Shireen. Salvó el Muro antes de caer. Murió a manos de Brienne de Tarth.'},
+{id:'renly',    name:'Renly Baratheon', house:'baratheon', gender:'m', gen:1, status:'dead',
+ title:'Señor de Bastión de Tormentas',
+ desc:'El más carismático de los hermanos. Se proclamó rey con gran apoyo antes que Stannis. Fue asesinado por una sombra con el rostro de Stannis, conjurada por Melisandre.'},
+{id:'selyse',   name:'Selyse Florent', house:'baratheon', gender:'f', gen:1, status:'dead',
+ title:'Reina (esposa de Stannis)',
+ desc:'Esposa de Stannis y fanática de R\'hllor. Apoyó el sacrificio de su hija Shireen. Se ahorcó poco después de ver a Shireen arder en la hoguera.'},
+{id:'lysa',     name:'Lysa Tully', house:'tully', gender:'f', gen:1, status:'dead',
+ title:'Lady del Nido de Águilas',
+ desc:'Hermana de Catelyn. Envenenó a su esposo Jon Arryn a instancias de Meñique. Obsesionada con su hijo Robin y con Meñique. Fue empujada por la Luna de Sangre por el propio Meñique.'},
+{id:'edmure',   name:'Edmure Tully', house:'tully', gender:'m', gen:1, status:'alive',
+ title:'Señor del Aguasdulces',
+ desc:'Hermano de Catelyn. Bondadoso pero impulsivo. Su acción en la Batalla del Bosque Susurrante frustró los planes de Robb. Capturado en la Boda Roja. Liberado al final y restaurado como Señor del Aguasdulces.'},
+{id:'margaery', name:'Margaery Tyrell', house:'tyrell', gender:'f', gen:1, status:'dead',
+ title:'Reina de los Siete Reinos',
+ desc:'Nieta de Olenna. Astuta y encantadora. Se casó con Renly, luego con Joffrey, luego con Tommen. Manipulaba a todos con una sonrisa. Murió en la explosión del Septo de Baelor organizada por Cersei.'},
+{id:'loras',    name:'Loras Tyrell', house:'tyrell', gender:'m', gen:1, status:'dead',
+ title:'El Caballero de las Flores',
+ desc:'Hermano de Margaery. El mejor caballero de su generación. Amante de Renly Baratheon. Fue arrestado por la Fe Militante. Murió en la explosión del Septo de Baelor.'},
+{id:'oberyn',   name:'Oberyn Martell', house:'martell', gender:'m', gen:1, status:'dead',
+ title:'El Víbora Roja de Dorne',
+ desc:'Hermano de Doran y Elia. Guerrero letal especializado en venenos. Fue al juicio de Tyrion como campeón para vengar la muerte de su hermana Elia. Fue asesinado por la Montaña, aunque antes lo envenenó letalmente.'},
+{id:'euron',    name:'Euron Greyjoy', house:'greyjoy', gender:'m', gen:1, status:'dead',
+ title:'El Cuervo Ojos de Urraca, Rey del Mar',
+ desc:'Hermano de Balon. Viajó por el mundo conocido y regresó arrasando todo a su paso. Se autoproclamó Rey de las Islas del Hierro. Construyó la Flota de la Stormborn. Fue mortalmente herido por Jaime Lannister.'},
+{id:'yara',     name:'Yara Greyjoy', house:'greyjoy', gender:'f', gen:1, status:'alive',
+ title:'Señora de las Islas del Hierro',
+ desc:'Hija de Balon. La guerrera más temida de las Islas del Hierro. Intentó rescatar a Theon. Apoyó a Daenerys aportando su flota. Al final fue elegida Señora de las Islas del Hierro en el gran consejo.'},
+{id:'theon',    name:'Theon Greyjoy', house:'greyjoy', gender:'m', gen:1, status:'dead',
+ title:'Señor de las Islas del Hierro (legítimo)',
+ desc:'Hijo de Balon. Rehén criado en Invernalia. Traicionó a Robb Stark. Capturado por Ramsay Bolton y convertido en "Hediondo". Recuperó su identidad. Murió heroicamente cargando contra el Rey de la Noche para proteger a Bran.'},
+{id:'ramsay',   name:'Ramsay Bolton', house:'bolton', gender:'m', gen:1, status:'dead',
+ title:'Señor de Invernalia (ilegítimo legitimado)',
+ desc:'Hijo bastardo de Roose Bolton, luego legitimado. Uno de los personajes más sádicos de la serie. Torturó a Theon, mató a Rickon y violó a Sansa. Fue devorado por sus propios perros por orden de Sansa.'},
+
+// ── GEN 2 ──────────────────────────────────────────────────────
+{id:'aegon_jon',name:'Jon Snow', house:'stark', gender:'m', gen:2, status:'alive',
+ title:'Lord Comandante, Rey del Norte, Aegon Targaryen',
+ desc:'Nacido Aegon Targaryen, hijo de Rhaegar y Lyanna. Criado como bastardo de Ned Stark. Lord Comandante de la Guardia de la Noche. Rey del Norte. Mató a Daenerys para salvar el reino. Exiliado más allá del Muro.'},
+{id:'robb',     name:'Robb Stark', house:'stark', gender:'m', gen:2, status:'dead',
+ title:'El Joven Lobo, Rey del Norte',
+ desc:'Primogénito de Eddard. Invicto en el campo de batalla. Traicionado y asesinado en la Boda Roja por los Frey y los Bolton, tras romper su promesa de matrimonio con una Frey.'},
+{id:'sansa',    name:'Sansa Stark', house:'stark', gender:'f', gen:2, status:'alive',
+ title:'Reina del Norte',
+ desc:'Hija mayor de Eddard. Sobrevivió como rehén de Joffrey, el terror de la Corte y la manipulación de Meñique. Demostró una inteligencia política excepcional. Se coronó Reina Independiente del Norte.'},
+{id:'arya',     name:'Arya Stark', house:'stark', gender:'f', gen:2, status:'alive',
+ title:'Sin Nombre, Asesina de la Noche',
+ desc:'La hija menor de Eddard. Entrenada en el arte de los Hombres Sin Cara. Mató al Rey de la Noche cuando todo parecía perdido. Partió a explorar el mundo desconocido al oeste de Westeros.'},
+{id:'bran',     name:'Bran Stark', house:'stark', gender:'m', gen:2, status:'alive',
+ title:'El Cuervo de los Tres Ojos, Rey de los Seis Reinos',
+ desc:'Hijo de Eddard. Quedó paralítico tras ser empujado por Jaime. Se convirtió en el Cuervo de los Tres Ojos. Elegido Rey de los Seis Reinos en el gran consejo final.'},
+{id:'rickon',   name:'Rickon Stark', house:'stark', gender:'m', gen:2, status:'dead',
+ title:'Señor Legítimo de Invernalia',
+ desc:'El hijo menor de Eddard. Asesinado cruelmente por Ramsay Bolton durante la Batalla de los Bastardos.'},
+{id:'joffrey',  name:'Joffrey Baratheon', house:'lannister', gender:'m', gen:2, status:'dead',
+ title:'Rey de los Siete Reinos',
+ desc:'Hijo ilegítimo de Cersei y Jaime, aunque oficialmente heredero de Robert. Crueldad personificada. Ordenó la ejecución de Ned Stark. Murió envenenado en su propia boda ante la mirada de su madre.'},
+{id:'myrcella', name:'Myrcella Baratheon', house:'lannister', gender:'f', gen:2, status:'dead',
+ title:'Princesa de los Siete Reinos',
+ desc:'Hija de Cersei y Jaime. Amable y bondadosa. Prometida al príncipe Trystane Martell de Dorne. Envenenada por Ellaria Arena como venganza por la muerte de Oberyn Martell.'},
+{id:'tommen',   name:'Tommen Baratheon', house:'lannister', gender:'m', gen:2, status:'dead',
+ title:'Rey de los Siete Reinos',
+ desc:'Hijo de Cersei y Jaime. Bondadoso y vulnerable. Se suicidó arrojándose por la ventana al ver desde ella cómo el Septo de Baelor explotaba, matando a su esposa Margaery.'},
+{id:'shireen',  name:'Shireen Baratheon', house:'baratheon', gender:'f', gen:2, status:'dead',
+ title:'Princesa',
+ desc:'Hija de Stannis y Selyse. Inteligente, amable y valiente. Sobrevivió la Escama de Piedra siendo bebé. Enseñó a leer a Davos. Quemada viva en la hoguera por su propio padre como sacrificio a R\'hllor.'},
+{id:'robin',    name:'Robin Arryn', house:'arryn', gender:'m', gen:2, status:'alive',
+ title:'Señor del Nido de Águilas',
+ desc:'Hijo de Lysa y Jon Arryn. Consentido, enfermizo y caprichoso. Criado bajo la sobreprotección de su madre. Votó en el gran consejo para elegir a Bran como rey.'},
+{id:'trystane', name:'Trystane Martell', house:'martell', gender:'m', gen:2, status:'dead',
+ title:'Príncipe de Dorne',
+ desc:'Hijo de Doran Martell. Prometido a la princesa Myrcella. Asesinado por las Serpientes de Arena Obara y Nymeria en un barco en el camino de vuelta a Desembarco del Rey.'},
+
+// ══════════════════════════════════════════════════════════════════
+// PERSONAJES ADICIONALES ERA DE LA SERIE
+// ══════════════════════════════════════════════════════════════════
+
+// ── Gen 0 adicionales ──
+{id:'kevan',     name:'Kevan Lannister', house:'lannister', gender:'m', gen:0, status:'dead',
+ title:'Señor Regente, Mano del Rey',
+ desc:'Hermano menor de Tywin. Leal y competente. Muerto en la explosión del Septo de Baelor.'},
+{id:'barristan', name:'Barristan Selmy', house:'selmy', gender:'m', gen:0, status:'dead',
+ title:'Barristan el Bravo, Lord Comandante de la Guardia Real',
+ desc:'El más grande caballero de su era. Sirvió a múltiples reyes. Murió luchando por Daenerys en Meereen.'},
+{id:'jeor_m',    name:'Jeor Mormont', house:'mormont', gender:'m', gen:0, status:'dead',
+ title:'Lord Comandante de la Guardia de la Noche',
+ desc:'El Viejo Oso. Lord Comandante que lideró la Gran Exploración. Asesinado por sus propios hombres amotinados en el Torreón de Craster.'},
+{id:'randyll_t', name:'Randyll Tarly', house:'tarly', gender:'m', gen:0, status:'dead',
+ title:'Señor de Colina Cuerno',
+ desc:'Considerado el mejor comandante militar de Westeros. Padre severo que repudió a Sam. Ejecutado por Daenerys.'},
+{id:'rickard_k', name:'Rickard Karstark', house:'karstark', gender:'m', gen:0, status:'dead',
+ title:'Señor de Bastión Kar',
+ desc:'Señor de los Karstark. Ejecutado por Robb Stark tras matar prisioneros Lannister por venganza.'},
+{id:'greatjon',  name:'Greatjon Umber', house:'umber', gender:'m', gen:0, status:'dead',
+ title:'El Fuerte',
+ desc:'Señor de Último Hogar. Fue el primero en proclamar a Robb como Rey del Norte.'},
+{id:'yohn_r',    name:'Yohn Royce', house:'royce', gender:'m', gen:0, status:'alive',
+ title:'Señor de Piedra de las Runas',
+ desc:'Señor de la Casa Royce. Caballero honorable. Apoyó a Sansa en el Norte.'},
+{id:'wyman_m',   name:'Wyman Manderly', house:'manderly', gender:'m', gen:0, status:'alive',
+ title:'Señor de Puerto Blanco',
+ desc:'Señor de Puerto Blanco. Leal a los Stark en secreto. Luchó en la Batalla de los Bastardos.'},
+{id:'ilyn_p',    name:'Ilyn Payne', house:'payne', gender:'m', gen:0, status:'alive',
+ title:'Verdugo del Rey',
+ desc:'Verdugo real. Mudo por orden del Rey Loco. Ejecutó a Ned Stark con Hielo.'},
+{id:'selwyn_t',  name:'Selwyn Tarth', house:'tarth', gender:'m', gen:0, status:'alive',
+ title:'Señor de Tarth, el Lucero de la Tarde',
+ desc:'Señor de Tarth. Padre de Brienne.'},
+{id:'paxter_r',  name:'Paxter Redwyne', house:'redwyne', gender:'m', gen:0, status:'dead',
+ title:'Señor del Rejo',
+ desc:'Señor de la Casa Redwyne. Controla la mayor flota del Dominio.'},
+{id:'tanda_s',   name:'Tanda Stokeworth', house:'stokeworth', gender:'f', gen:0, status:'dead',
+ title:'Lady de Stokeworth',
+ desc:'Señora de Stokeworth. Madre ambiciosa que buscaba casar a sus hijas con hombres importantes.'},
+
+// ── Gen 1 adicionales ──
+{id:'brandon_s', name:'Brandon Stark', house:'stark', gender:'m', gen:1, status:'dead',
+ title:'Heredero de Invernalia',
+ desc:'Hermano mayor de Ned. Impulsivo y valiente. Fue a Desembarco del Rey a desafiar a Rhaegar y fue ejecutado por Aerys junto a su padre Rickard.'},
+{id:'elia_m',    name:'Elia Martell', house:'martell', gender:'f', gen:1, status:'dead',
+ title:'Princesa de Dorne, esposa de Rhaegar',
+ desc:'Esposa de Rhaegar Targaryen. Madre de Rhaenys y Aegon. Violada y asesinada por Gregor Clegane durante el Saqueo de Desembarco del Rey.'},
+{id:'arthur_d',  name:'Arthur Dayne', house:'dayne', gender:'m', gen:1, status:'dead',
+ title:'La Espada del Amanecer',
+ desc:'El más grande caballero de su tiempo. Portaba la espada Albor. Miembro de la Guardia Real de Aerys. Muerto por Ned Stark en la Torre de la Alegría.'},
+{id:'ashara_d',  name:'Ashara Dayne', house:'dayne', gender:'f', gen:1, status:'dead',
+ title:'Lady de Campoestrella',
+ desc:'Hermana de Arthur Dayne. Dama de gran belleza. Se suicidó arrojándose desde la torre de Campoestrella.'},
+{id:'jorah_m',   name:'Jorah Mormont', house:'mormont', gender:'m', gen:1, status:'dead',
+ title:'Ser Jorah el Andal',
+ desc:'Hijo de Jeor Mormont. Exiliado por vender esclavos. Consejero y protector de Daenerys. Murió defendiéndola en la Batalla de Invernalia.'},
+{id:'sandor_c',  name:'Sandor Clegane', house:'clegane', gender:'m', gen:1, status:'dead',
+ title:'El Perro',
+ desc:'Guerrero temible marcado por las quemaduras que le hizo su hermano. Protector de Sansa y Arya. Murió luchando contra su hermano Gregor (Cleganebowl).'},
+{id:'gregor_c',  name:'Gregor Clegane', house:'clegane', gender:'m', gen:1, status:'dead',
+ title:'La Montaña que Cabalga',
+ desc:'El hombre más grande y fuerte de Westeros. Asesino de Elia Martell. Convertido en ser no-muerto por Qyburn. Murió en el Cleganebowl.'},
+{id:'brienne',   name:'Brienne de Tarth', house:'tarth', gender:'f', gen:1, status:'alive',
+ title:'Ser Brienne, Lord Comandante de la Guardia Real',
+ desc:'La guerrera más formidable de los Siete Reinos. Primera mujer caballero. Juró proteger a las hijas Stark y cumplió. Lord Comandante de la Guardia Real de Bran.'},
+{id:'samwell',   name:'Samwell Tarly', house:'tarly', gender:'m', gen:1, status:'alive',
+ title:'Gran Maestre',
+ desc:'Hijo de Randyll Tarly. Cobarde declarado pero héroe verdadero. Mató a un Caminante Blanco. Descubrió el linaje de Jon. Gran Maestre del rey Bran.'},
+{id:'dickon_t',  name:'Dickon Tarly', house:'tarly', gender:'m', gen:1, status:'dead',
+ title:'Heredero de Colina Cuerno',
+ desc:'Hermano menor de Sam. Elegido favorito de Randyll. Ejecutado junto a su padre por Daenerys por negarse a arrodillarse.'},
+{id:'howland_r', name:'Howland Reed', house:'reed', gender:'m', gen:1, status:'alive',
+ title:'Señor de Atalaya de Aguasgrises',
+ desc:'Amigo más leal de Ned Stark. Lo salvó en la Torre de la Alegría. El único vivo que sabía el secreto de Jon Snow.'},
+{id:'petyr_b',   name:'Petyr Baelish', house:'baelish', gender:'m', gen:1, status:'dead',
+ title:'Meñique, Señor del Nido de Águilas',
+ desc:'Maestro de moneda y maestro manipulador. Orquestó el asesinato de Jon Arryn y la caída de Ned Stark. Ejecutado por Arya Stark tras ser juzgado por Sansa.'},
+{id:'beric_d',   name:'Beric Dondarrion', house:'dondarrion', gender:'m', gen:1, status:'dead',
+ title:'El Señor Relámpago',
+ desc:'Resucitado seis veces por Thoros. Líder de la Hermandad sin Estandartes. Murió salvando a Arya en la Batalla de Invernalia.'},
+{id:'jon_c',     name:'Jon Connington', house:'connington', gender:'m', gen:1, status:'dead',
+ title:'Señor del Nido del Grifo, Mano del Rey',
+ desc:'Amigo de Rhaegar. Exiliado tras la Batalla de las Campanas. En los libros, regresa con el joven Aegon (Griff).'},
+{id:'lancel_l',  name:'Lancel Lannister', house:'lannister', gender:'m', gen:1, status:'dead',
+ title:'Hermano de la Fe Militante',
+ desc:'Sobrino de Tywin. Amante de Cersei. Se unió a la Fe Militante. Murió en la explosión del Septo de Baelor.'},
+{id:'smalljon',  name:'Smalljon Umber', house:'umber', gender:'m', gen:1, status:'dead',
+ title:'Señor de Último Hogar',
+ desc:'Hijo del Greatjon. Traicionó a los Stark entregando a Rickon a Ramsay. Murió en la Batalla de los Bastardos.'},
+{id:'ellaria_s', name:'Ellaria Arena', house:'martell', gender:'f', gen:1, status:'dead',
+ title:'Amante de Oberyn Martell',
+ desc:'Amante de Oberyn. Enloquecida por su muerte. Asesinó a Myrcella y a Doran Martell. Capturada por Cersei.'},
+{id:'balon_sw',  name:'Balon Swann', house:'swann', gender:'m', gen:1, status:'alive',
+ title:'Caballero de la Guardia Real',
+ desc:'Miembro de la Guardia Real. Caballero honorable y hábil.'},
+
+// ── Gen 2 adicionales ──
+{id:'gendry',    name:'Gendry Baratheon', house:'baratheon', gender:'m', gen:2, status:'alive',
+ title:'Señor de Bastión de Tormentas',
+ desc:'Hijo bastardo de Robert Baratheon. Herrero. Legitimado por Daenerys. Nombrado Señor de Bastión de Tormentas.'},
+{id:'meera_r',   name:'Meera Reed', house:'reed', gender:'f', gen:2, status:'alive',
+ title:'Lady de Atalaya de Aguasgrises',
+ desc:'Hija de Howland Reed. Protectora de Bran durante su viaje más allá del Muro.'},
+{id:'jojen_r',   name:'Jojen Reed', house:'reed', gender:'m', gen:2, status:'dead',
+ title:'Vidente verde',
+ desc:'Hijo de Howland Reed. Poseía sueños verdes. Guió a Bran hasta el Cuervo de Tres Ojos. Murió a manos de los espectros.'},
+{id:'podrick_p', name:'Podrick Payne', house:'payne', gender:'m', gen:2, status:'alive',
+ title:'Caballero de la Guardia Real',
+ desc:'Escudero leal de Tyrion y luego de Brienne. Nombrado caballero tras la Batalla de Invernalia.'},
+{id:'lyanna_m',  name:'Lyanna Mormont', house:'mormont', gender:'f', gen:2, status:'dead',
+ title:'Lady de la Isla del Oso',
+ desc:'Joven señora de los Mormont. Feroz y valiente. Murió matando a un gigante no-muerto en la Batalla de Invernalia.'},
+{id:'alys_k',    name:'Alys Karstark', house:'karstark', gender:'f', gen:2, status:'alive',
+ title:'Lady de Bastión Kar',
+ desc:'Hija de Rickard Karstark. Luchó por los Stark en la Batalla de Invernalia.'},
+];
+
+const DEFAULT_RELS = [
+// Targaryen
+{id:'r1',  s:'aerys',    t:'rhaella',   type:'married'},
+{id:'r2',  s:'aerys',    t:'rhaegar',   type:'parent'},
+{id:'r3',  s:'rhaella',  t:'rhaegar',   type:'parent'},
+{id:'r4',  s:'aerys',    t:'viserys',   type:'parent'},
+{id:'r5',  s:'rhaella',  t:'viserys',   type:'parent'},
+{id:'r6',  s:'aerys',    t:'daenerys',  type:'parent'},
+{id:'r7',  s:'rhaella',  t:'daenerys',  type:'parent'},
+// Rhaegar + Lyanna -> Jon Snow
+{id:'r8',  s:'rhaegar',  t:'lyanna',    type:'married'},
+{id:'r9',  s:'rhaegar',  t:'aegon_jon', type:'parent'},
+{id:'r10', s:'lyanna',   t:'aegon_jon', type:'parent'},
+// Stark
+{id:'r11', s:'rickard',  t:'lyarra',    type:'married'},
+{id:'r12', s:'rickard',  t:'ned',       type:'parent'},
+{id:'r13', s:'lyarra',   t:'ned',       type:'parent'},
+{id:'r14', s:'rickard',  t:'benjen',    type:'parent'},
+{id:'r15', s:'lyarra',   t:'benjen',    type:'parent'},
+{id:'r16', s:'rickard',  t:'lyanna',    type:'parent'},
+{id:'r17', s:'lyarra',   t:'lyanna',    type:'parent'},
+{id:'r18', s:'ned',      t:'catelyn',   type:'married'},
+{id:'r19', s:'ned',      t:'robb',      type:'parent'},
+{id:'r20', s:'catelyn',  t:'robb',      type:'parent'},
+{id:'r21', s:'ned',      t:'sansa',     type:'parent'},
+{id:'r22', s:'catelyn',  t:'sansa',     type:'parent'},
+{id:'r23', s:'ned',      t:'arya',      type:'parent'},
+{id:'r24', s:'catelyn',  t:'arya',      type:'parent'},
+{id:'r25', s:'ned',      t:'bran',      type:'parent'},
+{id:'r26', s:'catelyn',  t:'bran',      type:'parent'},
+{id:'r27', s:'ned',      t:'rickon',    type:'parent'},
+{id:'r28', s:'catelyn',  t:'rickon',    type:'parent'},
+// Lannister
+{id:'r29', s:'tywin',    t:'joanna',    type:'married'},
+{id:'r30', s:'tywin',    t:'cersei',    type:'parent'},
+{id:'r31', s:'joanna',   t:'cersei',    type:'parent'},
+{id:'r32', s:'tywin',    t:'jaime',     type:'parent'},
+{id:'r33', s:'joanna',   t:'jaime',     type:'parent'},
+{id:'r34', s:'tywin',    t:'tyrion',    type:'parent'},
+{id:'r35', s:'joanna',   t:'tyrion',    type:'parent'},
+{id:'r36', s:'cersei',   t:'joffrey',   type:'parent'},
+{id:'r37', s:'jaime',    t:'joffrey',   type:'parent'},
+{id:'r38', s:'cersei',   t:'myrcella',  type:'parent'},
+{id:'r39', s:'jaime',    t:'myrcella',  type:'parent'},
+{id:'r40', s:'cersei',   t:'tommen',    type:'parent'},
+{id:'r41', s:'jaime',    t:'tommen',    type:'parent'},
+{id:'r42', s:'robert',   t:'cersei',    type:'married'},
+// Baratheon
+{id:'r43', s:'steffon',  t:'cassana',   type:'married'},
+{id:'r44', s:'steffon',  t:'robert',    type:'parent'},
+{id:'r45', s:'cassana',  t:'robert',    type:'parent'},
+{id:'r46', s:'steffon',  t:'stannis',   type:'parent'},
+{id:'r47', s:'cassana',  t:'stannis',   type:'parent'},
+{id:'r48', s:'steffon',  t:'renly',     type:'parent'},
+{id:'r49', s:'cassana',  t:'renly',     type:'parent'},
+{id:'r50', s:'stannis',  t:'selyse',    type:'married'},
+{id:'r51', s:'stannis',  t:'shireen',   type:'parent'},
+{id:'r52', s:'selyse',   t:'shireen',   type:'parent'},
+// Tully
+{id:'r53', s:'hoster',   t:'minisa',    type:'married'},
+{id:'r54', s:'hoster',   t:'catelyn',   type:'parent'},
+{id:'r55', s:'minisa',   t:'catelyn',   type:'parent'},
+{id:'r56', s:'hoster',   t:'lysa',      type:'parent'},
+{id:'r57', s:'minisa',   t:'lysa',      type:'parent'},
+{id:'r58', s:'hoster',   t:'edmure',    type:'parent'},
+{id:'r59', s:'minisa',   t:'edmure',    type:'parent'},
+{id:'r60', s:'lysa',     t:'robin',     type:'parent'},
+{id:'r61', s:'jon_arryn',t:'lysa',      type:'married'},
+// Arryn
+// Tyrell
+{id:'r62', s:'mace',     t:'olenna',    type:'married'},
+{id:'r63', s:'mace',     t:'margaery',  type:'parent'},
+{id:'r64', s:'mace',     t:'loras',     type:'parent'},
+// marriages Tyrell
+{id:'r65', s:'joffrey',  t:'margaery',  type:'married'},
+{id:'r66', s:'tommen',   t:'margaery',  type:'married'},
+// Martell
+{id:'r67', s:'doran',    t:'trystane',  type:'parent'},
+// Greyjoy
+{id:'r68', s:'balon',    t:'alannys',   type:'married'},
+{id:'r69', s:'balon',    t:'yara',      type:'parent'},
+{id:'r70', s:'alannys',  t:'yara',      type:'parent'},
+{id:'r71', s:'balon',    t:'theon',     type:'parent'},
+{id:'r72', s:'alannys',  t:'theon',     type:'parent'},
+// Bolton
+{id:'r73', s:'roose',    t:'ramsay',    type:'bastard'},
+// Martell + Myrcella
+{id:'r74', s:'trystane', t:'myrcella',  type:'married'},
+// Oberyn
+{id:'r75', s:'doran',    t:'oberyn',    type:'parent'},
+
+// ══════════════════════════════════════════════════════════════════
+// RELACIONES HISTÓRICAS — Dinastía Targaryen
+// ══════════════════════════════════════════════════════════════════
+// Aenar → Gaemon, Daenys
+{id:'r76',  s:'aenar',     t:'gaemon_g',  type:'parent'},
+{id:'r77',  s:'aenar',     t:'daenys',    type:'parent'},
+// Aerion + Valaena
+{id:'r78',  s:'aerion_t',  t:'valaena',   type:'married'},
+{id:'r79',  s:'aerion_t',  t:'aegon1',    type:'parent'},
+{id:'r80',  s:'valaena',   t:'aegon1',    type:'parent'},
+{id:'r81',  s:'aerion_t',  t:'visenya',   type:'parent'},
+{id:'r82',  s:'valaena',   t:'visenya',   type:'parent'},
+{id:'r83',  s:'aerion_t',  t:'rhaenys_c', type:'parent'},
+{id:'r84',  s:'valaena',   t:'rhaenys_c', type:'parent'},
+// Aegon I marriages
+{id:'r85',  s:'aegon1',    t:'visenya',   type:'married'},
+{id:'r86',  s:'aegon1',    t:'rhaenys_c', type:'married'},
+// Aegon I children
+{id:'r87',  s:'aegon1',    t:'aenys1',    type:'parent'},
+{id:'r88',  s:'rhaenys_c', t:'aenys1',    type:'parent'},
+{id:'r89',  s:'aegon1',    t:'maegor1',   type:'parent'},
+{id:'r90',  s:'visenya',   t:'maegor1',   type:'parent'},
+// Orys + Argella
+{id:'r91',  s:'orys_b',    t:'argella',   type:'married'},
+// Aenys I + Alyssa Velaryon
+{id:'r92',  s:'aenys1',    t:'alyssa_v',  type:'married'},
+{id:'r93',  s:'aenys1',    t:'jaehaerys1',type:'parent'},
+{id:'r94',  s:'alyssa_v',  t:'jaehaerys1',type:'parent'},
+// Jaehaerys I + Alysanne
+{id:'r95',  s:'jaehaerys1',t:'alysanne',  type:'married'},
+{id:'r96',  s:'jaehaerys1',t:'aemon_j',   type:'parent'},
+{id:'r97',  s:'alysanne',  t:'aemon_j',   type:'parent'},
+{id:'r98',  s:'jaehaerys1',t:'baelon_t',  type:'parent'},
+{id:'r99',  s:'alysanne',  t:'baelon_t',  type:'parent'},
+// Aemon + Jocelyn → Rhaenys QWN
+{id:'r100', s:'aemon_j',   t:'jocelyn_b', type:'married'},
+{id:'r101', s:'aemon_j',   t:'rhaenys_q', type:'parent'},
+{id:'r102', s:'jocelyn_b', t:'rhaenys_q', type:'parent'},
+// Rhaenys QWN + Corlys
+{id:'r103', s:'corlys_v',  t:'rhaenys_q', type:'married'},
+{id:'r104', s:'corlys_v',  t:'laenor_v',  type:'parent'},
+{id:'r105', s:'rhaenys_q', t:'laenor_v',  type:'parent'},
+{id:'r106', s:'corlys_v',  t:'laena_v',   type:'parent'},
+{id:'r107', s:'rhaenys_q', t:'laena_v',   type:'parent'},
+// Baelon → Viserys I, Daemon
+{id:'r108', s:'baelon_t',  t:'viserys1',  type:'parent'},
+{id:'r109', s:'baelon_t',  t:'daemon_t',  type:'parent'},
+// Viserys I + Aemma → Rhaenyra
+{id:'r110', s:'viserys1',  t:'aemma_a',   type:'married'},
+{id:'r111', s:'viserys1',  t:'rhaenyra',  type:'parent'},
+{id:'r112', s:'aemma_a',   t:'rhaenyra',  type:'parent'},
+// Viserys I + Alicent → Aegon II, Helaena, Aemond, Daeron
+{id:'r113', s:'viserys1',  t:'alicent_h', type:'married'},
+{id:'r114', s:'viserys1',  t:'aegon2',    type:'parent'},
+{id:'r115', s:'alicent_h', t:'aegon2',    type:'parent'},
+{id:'r116', s:'viserys1',  t:'helaena',   type:'parent'},
+{id:'r117', s:'alicent_h', t:'helaena',   type:'parent'},
+{id:'r118', s:'viserys1',  t:'aemond',    type:'parent'},
+{id:'r119', s:'alicent_h', t:'aemond',    type:'parent'},
+{id:'r120', s:'viserys1',  t:'daeron_d',  type:'parent'},
+{id:'r121', s:'alicent_h', t:'daeron_d',  type:'parent'},
+// Otto → Alicent
+{id:'r122', s:'otto_h',    t:'alicent_h', type:'parent'},
+// Lyonel Strong → Harwin, Larys
+{id:'r123', s:'lyonel_s',  t:'harwin_s',  type:'parent'},
+{id:'r124', s:'lyonel_s',  t:'larys_s',   type:'parent'},
+// Aegon II + Helaena
+{id:'r125', s:'aegon2',    t:'helaena',   type:'married'},
+{id:'r126', s:'aegon2',    t:'jaehaera',  type:'parent'},
+{id:'r127', s:'helaena',   t:'jaehaera',  type:'parent'},
+// Rhaenyra + Laenor (official) → Jace, Luke (really Harwin's bastards but officially Velaryon)
+{id:'r128', s:'rhaenyra',  t:'laenor_v',  type:'married'},
+{id:'r129', s:'rhaenyra',  t:'jacaerys',  type:'parent'},
+{id:'r130', s:'rhaenyra',  t:'lucerys',   type:'parent'},
+// Rhaenyra + Daemon → Aegon III, Viserys II
+{id:'r131', s:'rhaenyra',  t:'daemon_t',  type:'married'},
+{id:'r132', s:'rhaenyra',  t:'aegon3',    type:'parent'},
+{id:'r133', s:'daemon_t',  t:'aegon3',    type:'parent'},
+{id:'r134', s:'rhaenyra',  t:'viserys2',  type:'parent'},
+{id:'r135', s:'daemon_t',  t:'viserys2',  type:'parent'},
+// Daemon + Laena → Baela, Rhaena
+{id:'r136', s:'daemon_t',  t:'laena_v',   type:'married'},
+{id:'r137', s:'daemon_t',  t:'baela_t',   type:'parent'},
+{id:'r138', s:'laena_v',   t:'baela_t',   type:'parent'},
+{id:'r139', s:'daemon_t',  t:'rhaena_d',  type:'parent'},
+{id:'r140', s:'laena_v',   t:'rhaena_d',  type:'parent'},
+// Aegon III + Jaehaera
+{id:'r141', s:'aegon3',    t:'jaehaera',  type:'married'},
+{id:'r142', s:'aegon3',    t:'daeron1',   type:'parent'},
+{id:'r143', s:'aegon3',    t:'baelor1',   type:'parent'},
+// Viserys II + Larra Rogare → Aegon IV, Naerys, Aemon DK
+{id:'r144', s:'viserys2',  t:'larra_r',   type:'married'},
+{id:'r145', s:'viserys2',  t:'aegon4',    type:'parent'},
+{id:'r146', s:'larra_r',   t:'aegon4',    type:'parent'},
+{id:'r147', s:'viserys2',  t:'naerys',    type:'parent'},
+{id:'r148', s:'viserys2',  t:'aemon_dk',  type:'parent'},
+// Aegon IV + Naerys → Daeron II
+{id:'r149', s:'aegon4',    t:'naerys',    type:'married'},
+{id:'r150', s:'aegon4',    t:'daeron2',   type:'parent'},
+{id:'r151', s:'naerys',    t:'daeron2',   type:'parent'},
+// Aegon IV bastards
+{id:'r152', s:'aegon4',    t:'daemon_bf', type:'bastard'},
+{id:'r153', s:'aegon4',    t:'aegor_r',   type:'bastard'},
+{id:'r154', s:'aegon4',    t:'brynden_r', type:'bastard'},
+// Daeron II + Myriah → Baelor BP, Aerys I, Maekar I
+{id:'r155', s:'daeron2',   t:'myriah_m',  type:'married'},
+{id:'r156', s:'daeron2',   t:'baelor_bp', type:'parent'},
+{id:'r157', s:'myriah_m',  t:'baelor_bp', type:'parent'},
+{id:'r158', s:'daeron2',   t:'aerys1',    type:'parent'},
+{id:'r159', s:'daeron2',   t:'maekar1',   type:'parent'},
+{id:'r160', s:'myriah_m',  t:'maekar1',   type:'parent'},
+// Daemon I Blackfyre → Daemon II
+{id:'r161', s:'daemon_bf', t:'daemon_bf2',type:'parent'},
+// Maekar I + Dyanna → Aegon V, Aemon
+{id:'r162', s:'maekar1',   t:'dyanna_d',  type:'married'},
+{id:'r163', s:'maekar1',   t:'aegon5',    type:'parent'},
+{id:'r164', s:'dyanna_d',  t:'aegon5',    type:'parent'},
+{id:'r165', s:'maekar1',   t:'aemon_m',   type:'parent'},
+{id:'r166', s:'dyanna_d',  t:'aemon_m',   type:'parent'},
+// Aegon V + Betha → Jaehaerys II, Duncan
+{id:'r167', s:'aegon5',    t:'betha_b',   type:'married'},
+{id:'r168', s:'aegon5',    t:'jaehaerys2',type:'parent'},
+{id:'r169', s:'betha_b',   t:'jaehaerys2',type:'parent'},
+{id:'r170', s:'aegon5',    t:'duncan_t',  type:'parent'},
+{id:'r171', s:'betha_b',   t:'duncan_t',  type:'parent'},
+// Jaehaerys II + Shaera → Aerys II, Rhaella
+{id:'r172', s:'jaehaerys2',t:'shaera',    type:'married'},
+{id:'r173', s:'jaehaerys2',t:'aerys',     type:'parent'},
+{id:'r174', s:'shaera',    t:'aerys',     type:'parent'},
+{id:'r175', s:'jaehaerys2',t:'rhaella',   type:'parent'},
+{id:'r176', s:'shaera',    t:'rhaella',   type:'parent'},
+
+// ══════════════════════════════════════════════════════════════════
+// RELACIONES ADICIONALES ERA DE LA SERIE
+// ══════════════════════════════════════════════════════════════════
+// Rickard → Brandon
+{id:'r177', s:'rickard',   t:'brandon_s', type:'parent'},
+{id:'r178', s:'lyarra',    t:'brandon_s', type:'parent'},
+// Rhaegar + Elia
+{id:'r179', s:'rhaegar',   t:'elia_m',    type:'married'},
+// Kevan (hermano de Tywin → padre de Lancel)
+{id:'r180', s:'kevan',     t:'lancel_l',  type:'parent'},
+// Jeor → Jorah
+{id:'r181', s:'jeor_m',    t:'jorah_m',   type:'parent'},
+// Randyll → Sam, Dickon
+{id:'r182', s:'randyll_t', t:'samwell',   type:'parent'},
+{id:'r183', s:'randyll_t', t:'dickon_t',  type:'parent'},
+// Howland → Meera, Jojen
+{id:'r184', s:'howland_r', t:'meera_r',   type:'parent'},
+{id:'r185', s:'howland_r', t:'jojen_r',   type:'parent'},
+// Selwyn → Brienne
+{id:'r186', s:'selwyn_t',  t:'brienne',   type:'parent'},
+// Robert → Gendry (bastard)
+{id:'r187', s:'robert',    t:'gendry',    type:'bastard'},
+// Doran → Oberyn (hermanos, ya cubierto por r75, Doran es padre de ambos en el sistema... actually Doran & Oberyn are brothers)
+// Rickard Karstark → Alys
+{id:'r188', s:'rickard_k', t:'alys_k',    type:'parent'},
+// Greatjon → Smalljon
+{id:'r189', s:'greatjon',  t:'smalljon',  type:'parent'},
+// Ilyn Payne - Podrick (distant relation only, no parent link needed)
+// Lyanna Mormont (standalone, parents not in DB)
+// Jon Arryn → Robin (already r61)
+// Petyr Baelish + Lysa (already covered via Lysa)
+{id:'r190', s:'petyr_b',   t:'lysa',      type:'married'},
+];
+
+// ╔══════════════════════════════════════════════════════════════╗
+// ║  STATE & STORAGE                                             ║
+// ╚══════════════════════════════════════════════════════════════╝
+const LS_KEY = 'got_genealogy_v2';
+let DB = loadDB();
+let activeHouse = 'all', searchQ = '';
+let selCharId = null;
+let simNodes = [], simLinks = [];
+const posCache = {};
+
+function loadDB() {
+  try {
+    const s = localStorage.getItem(LS_KEY);
+    if (s) return JSON.parse(s);
+  } catch(e) {}
+  return {
+    houses: deepCopy(DEFAULT_HOUSES),
+    chars:  deepCopy(DEFAULT_CHARS),
+    rels:   deepCopy(DEFAULT_RELS),
+  };
+}
+function saveDB() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(DB)); } catch(e) {}
+}
+function deepCopy(x) { return JSON.parse(JSON.stringify(x)); }
+
+// ╔══════════════════════════════════════════════════════════════╗
+// ║  HELPERS                                                     ║
+// ╚══════════════════════════════════════════════════════════════╝
+function houseColor(hid) { return (DB.houses[hid]||{color:'#666'}).color; }
+function houseSigil(hid) { return (DB.houses[hid]||{sigil:'👤'}).sigil; }
+function houseName(hid)  { return (DB.houses[hid]||{name:hid}).name; }
+function charById(id)    { return DB.chars.find(c=>c.id===id); }
+function uid()           { return 'x'+Math.random().toString(36).slice(2,9); }
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+}
+
+// ╔══════════════════════════════════════════════════════════════╗
+// ║  D3 SIMULATION                                               ║
+// ╚══════════════════════════════════════════════════════════════╝
+const svgEl = document.getElementById('tree');
+const svg   = d3.select(svgEl);
+const canvas= document.getElementById('canvas');
+let W = canvas.clientWidth, H = canvas.clientHeight;
+
+const g     = svg.append('g').attr('class','root');
+const linkG = g.append('g').attr('class','links');
+const famG  = g.append('g').attr('class','families');
+const nodeG = g.append('g').attr('class','nodes');
+
+const zoom = d3.zoom().scaleExtent([0.1,4])
+  .on('zoom', e => g.attr('transform', e.transform));
+svg.call(zoom);
+svg.on('dblclick.zoom', null);
+
+const GEN_H = 200;
+
+function computeHouseXMap() {
+  const houseIds = Object.keys(DB.houses);
+  if(!houseIds.length) return {};
+  // Build adjacency from parent-child rels between different houses
+  const adj = {};
+  houseIds.forEach(h=>adj[h]=new Set());
+  DB.rels.filter(r=>r.type==='parent'||r.type==='bastard').forEach(r=>{
+    const s=charById(r.s), t=charById(r.t);
+    if(s&&t&&s.house&&t.house&&s.house!==t.house&&adj[s.house]&&adj[t.house]){
+      adj[s.house].add(t.house); adj[t.house].add(s.house);
+    }
+  });
+  // BFS order: start from most-connected house so related houses end up adjacent
+  const visited=new Set(), order=[];
+  const byConn=[...houseIds].sort((a,b)=>adj[b].size-adj[a].size);
+  function bfs(h){ const q=[h]; while(q.length){ const n=q.shift(); if(visited.has(n)) continue; visited.add(n); order.push(n); [...adj[n]].filter(x=>!visited.has(x)).sort().forEach(x=>q.push(x)); } }
+  byConn.forEach(h=>{ if(!visited.has(h)) bfs(h); });
+  const map={};
+  order.forEach((h,i)=>{ map[h]=i*280+80; });
+  return map;
+}
+
+let sim = null;
+let famStructures = [];   // families for current filtered view
+
+// ── Compute family structure (IDs only, no positions) ──
+function computeFamilyStructure(filtIds) {
+  const childParents = {};
+  DB.rels
+    .filter(r => (r.type==='parent'||r.type==='bastard') && filtIds.has(r.s) && filtIds.has(r.t))
+    .forEach(r => {
+      if(!childParents[r.t]) childParents[r.t] = [];
+      if(!childParents[r.t].includes(r.s)) childParents[r.t].push(r.s);
+    });
+  const families = {};
+  Object.entries(childParents).forEach(([cid, pids]) => {
+    const key = [...pids].sort().join('§');
+    if(!families[key]) families[key] = {key, pids:[...pids].sort(), cids:[], hasBastard:false};
+    families[key].cids.push(cid);
+    if(DB.rels.find(r=>r.type==='bastard'&&r.t===cid&&pids.includes(r.s)))
+      families[key].hasBastard=true;
+  });
+  return Object.values(families);
+}
+
+// ── Build SVG path for one family connector ──
+// Uses orthogonal T-junction routing so lines NEVER pass through sibling cards.
+// Pattern: parents → couple bar → vertical drop → horizontal sibling bar → vertical to each child
+function famPath(f, byId, laneIdx=0) {
+  const HALF = 22;       // half the card height (44px / 2)
+  const LANE_BASE = 30;  // base gap below parent row before sibling bar
+  const LANE_STEP = 8;   // extra pixels per lane to avoid overlapping sibling bars
+
+  const ps = f.pids.map(id=>byId[id]).filter(Boolean);
+  const cs = f.cids.map(id=>byId[id]).filter(Boolean);
+  if(!ps.length||!cs.length) return '';
+  const d = [];
+
+  // Anchor point: midpoint between parents (or single parent position)
+  let anchorX, anchorY;
+  if(ps.length===1) {
+    anchorX = ps[0].x;
+    anchorY = ps[0].y + HALF;
+  } else {
+    const p1=ps[0], p2=ps[1];
+    anchorX = (p1.x+p2.x)/2;
+    anchorY = Math.max(p1.y,p2.y) + HALF;
+    // Couple bar: horizontal line connecting the two parents at their bottom
+    const minPX = Math.min(p1.x,p2.x), maxPX=Math.max(p1.x,p2.x);
+    const barY = Math.max(p1.y,p2.y) + HALF + 6;
+    d.push(`M${p1.x},${p1.y+HALF}V${barY}`);
+    d.push(`M${p2.x},${p2.y+HALF}V${barY}`);
+    d.push(`M${minPX},${barY}H${maxPX}`);
+    anchorY = barY;
+  }
+
+  // Sibling bar Y: halfway between parent bottom and child top, offset by lane
+  const childTopY = Math.min(...cs.map(c=>c.y)) - HALF;
+  const sibBarY = anchorY + LANE_BASE + laneIdx * LANE_STEP;
+  // Clamp so it doesn't go past children
+  const barY = Math.min(sibBarY, childTopY - 12);
+
+  // Vertical drop from anchor to sibling bar
+  d.push(`M${anchorX},${anchorY}V${barY}`);
+
+  if(cs.length === 1) {
+    // Single child: just drop straight down
+    d.push(`V${cs[0].y - HALF}`);
+  } else {
+    // Horizontal sibling bar spanning from leftmost to rightmost child
+    const xs = cs.map(c=>c.x).sort((a,b)=>a-b);
+    const minX = xs[0], maxX = xs[xs.length-1];
+    d.push(`M${minX},${barY}H${maxX}`);
+
+    // Vertical drop from sibling bar to each child
+    cs.forEach(c => {
+      d.push(`M${c.x},${barY}V${c.y - HALF}`);
+    });
+  }
+
+  return d.join(' ');
+}
+
+// ── Render family connectors (with lane-based overlap prevention) ──
+function updateFamG(nodes) {
+  const byId={};
+  nodes.forEach(n=>byId[n.id]=n);
+
+  // Group families by (parentMaxGen, childMinGen) so families sharing the same
+  // inter-row corridor get different horizontal-line Y positions (different lanes).
+  const laneGroups = {};
+  famStructures.forEach(f => {
+    const ps = f.pids.map(id=>byId[id]).filter(Boolean);
+    const cs = f.cids.map(id=>byId[id]).filter(Boolean);
+    if(!ps.length||!cs.length) return;
+    const pGen = Math.max(...ps.map(p=>p.gen));
+    const cGen = Math.min(...cs.map(c=>c.gen));
+    const key  = `${pGen}_${cGen}`;
+    if(!laneGroups[key]) laneGroups[key]=[];
+    const allX = [...ps,...cs].map(n=>n.x);
+    const cx   = allX.reduce((s,x)=>s+x,0)/allX.length;
+    laneGroups[key].push({f, cx});
+  });
+
+  // Sort each corridor group by center-X and assign sequential lane indices.
+  const laneMap = new Map();
+  Object.values(laneGroups).forEach(group=>{
+    group.sort((a,b)=>a.cx-b.cx);
+    group.forEach(({f},i)=>laneMap.set(f.key,i));
+  });
+
+  famG.selectAll('.fc')
+    .data(famStructures, f=>f.key)
+    .join('path')
+    .attr('class', f=>'fc family-conn'+(f.hasBastard?' bastard':''))
+    .attr('d', f=>famPath(f, byId, laneMap.get(f.key)||0));
+}
+
+// Hard-snap every node to its exact generation row and kill vertical velocity.
+// Called after ticks so siblings/spouses are always pixel-perfect on the same row.
+function snapGenY(nodes) {
+  nodes.forEach(n => { n.y = n.gen * GEN_H + 120; n.vy = 0; });
+}
+
+function buildSim(nodes, links, filtIds) {
+  if (sim) sim.stop();
+  const houseXMap = computeHouseXMap();
+  sim = d3.forceSimulation(nodes)
+    .force('link', d3.forceLink(links).id(d=>d.id)
+      .distance(d=>d.type==='married'?110:180)
+      .strength(d=>d.type==='married'?.5:.12))
+    .force('charge', d3.forceManyBody().strength(-900))
+    .force('y', d3.forceY(d=>d.gen*GEN_H+120).strength(0.98))
+    .force('x', d3.forceX(d=>{
+      const hx=houseXMap[d.house];
+      return hx!==undefined ? hx : W/2;
+    }).strength(0.3))
+    .force('col', d3.forceCollide().radius(60).strength(1).iterations(5));
+  return sim;
+}
+
+function draw() {
+  W = canvas.clientWidth;
+  H = canvas.clientHeight;
+
+  // Apply filters — when filtering by house, also include spouses/partners from other houses
+  let filtChars;
+  if (activeHouse === 'all') {
+    filtChars = DB.chars.filter(c=>{
+      if(searchQ==='') return true;
+      return c.name.toLowerCase().includes(searchQ)||
+        (c.title||'').toLowerCase().includes(searchQ)||
+        (DB.houses[c.house]||{name:''}).name.toLowerCase().includes(searchQ);
+    });
+  } else {
+    // Step 1: get all characters of the selected house
+    const houseChars = DB.chars.filter(c=>c.house===activeHouse);
+    const houseIds = new Set(houseChars.map(c=>c.id));
+    // Step 2: find all characters connected to them via any relationship
+    const connectedIds = new Set(houseIds);
+    DB.rels.forEach(r=>{
+      if(houseIds.has(r.s)) connectedIds.add(r.t);
+      if(houseIds.has(r.t)) connectedIds.add(r.s);
+    });
+    filtChars = DB.chars.filter(c=>connectedIds.has(c.id));
+    // Step 3: apply search within the expanded set
+    if(searchQ!=='') {
+      filtChars = filtChars.filter(c=>
+        c.name.toLowerCase().includes(searchQ)||
+        (c.title||'').toLowerCase().includes(searchQ)||
+        (DB.houses[c.house]||{name:''}).name.toLowerCase().includes(searchQ)
+      );
+    }
+  }
+  const filtIds = new Set(filtChars.map(c=>c.id));
+  const filtRels = DB.rels.filter(r=>filtIds.has(r.s)&&filtIds.has(r.t));
+
+  // Preserve positions
+  simNodes.forEach(n=>{ posCache[n.id]={x:n.x,y:n.y}; });
+
+  simNodes = filtChars.map(c=>{
+    const p = posCache[c.id]||{x:W/2+(Math.random()-.5)*300, y:c.gen*GEN_H+120};
+    return {...c, x:p.x, y:p.y, vx:0, vy:0};
+  });
+  simLinks = filtRels.map(r=>({source:r.s, target:r.t, type:r.type, id:r.id}));
+
+  // Compute family structure for this filtered view
+  famStructures = computeFamilyStructure(filtIds);
+
+  // Couples that already have a family-connector don't need a separate dashed line
+  const couplesWithKids = new Set(
+    famStructures.filter(f=>f.pids.length>=2).map(f=>[...f.pids].sort().join('§'))
+  );
+
+  // Draw married links only — skip couples that share children (covered by family connector)
+  const marriedLinks = simLinks.filter(l=>{
+    if(l.type!=='married') return false;
+    const a=typeof l.source==='object'?l.source.id:l.source;
+    const b=typeof l.target==='object'?l.target.id:l.target;
+    return !couplesWithKids.has([a,b].sort().join('§'));
+  });
+  linkG.selectAll('.lk').data(marriedLinks,d=>d.id||d.source+d.target+d.type).join(
+    enter=>enter.append('path').attr('class','lk lk-married'),
+    update=>update.attr('class','lk lk-married'),
+    exit=>exit.remove()
+  );
+
+  // Draw nodes
+  nodeG.selectAll('.node').data(simNodes,d=>d.id).join(
+    enter=>{
+      const ng = enter.append('g')
+        .attr('class',d=>`node ${d.status==='dead'?'dead':''} ${d.id===selCharId?'selected':''}`)
+        .attr('id',d=>'n-'+d.id)
+        .call(d3.drag()
+          .on('start',(e,d)=>{ if(!e.active) sim.alphaTarget(.3).restart(); d.fx=d.x; d.fy=d.y; })
+          .on('drag', (e,d)=>{ d.fx=e.x; d.fy=e.y; })
+          .on('end',  (e,d)=>{ if(!e.active) sim.alphaTarget(0); d.fx=null; d.fy=null; }))
+        .on('click',(e,d)=>{ e.stopPropagation(); openInfo(d.id); })
+        .on('mouseover',(e,d)=>{
+          const tip=document.getElementById('tip');
+          tip.innerHTML=`<strong>${d.name}</strong><br><small style="color:#7070a0">${d.title||''}</small>`;
+          tip.style.opacity='1';
+          tip.style.left=(e.clientX+13)+'px';
+          tip.style.top=(e.clientY-8)+'px';
+        })
+        .on('mousemove',e=>{
+          const tip=document.getElementById('tip');
+          tip.style.left=(e.clientX+13)+'px';
+          tip.style.top=(e.clientY-8)+'px';
+        })
+        .on('mouseout',()=>{ document.getElementById('tip').style.opacity='0'; });
+
+      // ── Card background (halo glow) ──
+      ng.append('rect').attr('class','halo')
+        .attr('x',-52).attr('y',-26).attr('width',104).attr('height',52).attr('rx',8)
+        .attr('fill',d=>houseColor(d.house)+'18')
+        .attr('stroke','none');
+
+      // ── Main card rect ──
+      ng.append('rect').attr('class','card')
+        .attr('x',-46).attr('y',-22).attr('width',92).attr('height',44).attr('rx',5)
+        .attr('fill',d=>houseColor(d.house)+(d.status==='dead'?'30':'50'))
+        .attr('stroke',d=>houseColor(d.house))
+        .attr('stroke-width',2);
+
+      // ── Left color strip ──
+      ng.append('rect').attr('class','strip')
+        .attr('x',-46).attr('y',-22).attr('width',22).attr('height',44).attr('rx',5)
+        .attr('fill',d=>houseColor(d.house)+'cc');
+      // cover right half of strip (to keep rounded only on left)
+      ng.append('rect')
+        .attr('x',-24).attr('y',-22).attr('width',4).attr('height',44)
+        .attr('fill',d=>houseColor(d.house)+'cc');
+
+      // ── Sigil in strip ──
+      ng.append('text').attr('class','sigil')
+        .attr('x',-35).attr('y',1)
+        .attr('text-anchor','middle').attr('dominant-baseline','central')
+        .attr('font-size','14px')
+        .text(d=>houseSigil(d.house));
+
+      // ── Name (line 1: first name / first part) ──
+      ng.append('text').attr('class','lbl-name')
+        .attr('x',8).attr('y',-6)
+        .attr('text-anchor','middle').attr('dominant-baseline','central')
+        .attr('font-size','9.5px').attr('fill','#e8e4d4').attr('font-weight','bold')
+        .text(d=>{
+          const parts = d.name.split(' ');
+          const line1 = parts[0];
+          return line1.length > 11 ? line1.slice(0,10)+'…' : line1;
+        });
+
+      // ── Name (line 2: last name / house name) ──
+      ng.append('text').attr('class','lbl-house')
+        .attr('x',8).attr('y',7)
+        .attr('text-anchor','middle').attr('dominant-baseline','central')
+        .attr('font-size','8px').attr('fill','rgba(220,210,180,0.65)')
+        .text(d=>{
+          const parts = d.name.split(' ');
+          if(parts.length < 2) return houseName(d.house).replace('Casa ','');
+          const rest = parts.slice(1).join(' ');
+          return rest.length > 12 ? rest.slice(0,11)+'…' : rest;
+        });
+
+      // ── Dead ✕ badge ──
+      ng.filter(d=>d.status==='dead').append('text').attr('class','dead-x')
+        .attr('x',38).attr('y',-15)
+        .attr('text-anchor','middle').attr('dominant-baseline','central')
+        .attr('font-size','10px').attr('fill','#e03030').attr('font-weight','bold')
+        .text('✕');
+      return ng;
+    },
+    update=>{
+      update.attr('class',d=>`node ${d.status==='dead'?'dead':''} ${d.id===selCharId?'selected':''}`);
+      update.select('.card')
+        .attr('fill',d=>houseColor(d.house)+(d.status==='dead'?'30':'50'))
+        .attr('stroke',d=>houseColor(d.house));
+      update.select('.strip').attr('fill',d=>houseColor(d.house)+'cc');
+      update.select('.sigil').text(d=>houseSigil(d.house));
+      update.select('.lbl-name').text(d=>{
+        const p=d.name.split(' '); const l=p[0];
+        return l.length>11?l.slice(0,10)+'…':l;
+      });
+      update.select('.lbl-house').text(d=>{
+        const p=d.name.split(' ');
+        if(p.length<2) return houseName(d.house).replace('Casa ','');
+        const r=p.slice(1).join(' '); return r.length>12?r.slice(0,11)+'…':r;
+      });
+      return update;
+    },
+    exit=>exit.remove()
+  );
+
+  buildSim(simNodes, simLinks, filtIds);
+
+  // ── Run ticks synchronously for an instant initial layout ──
+  sim.stop();
+  for(let i = 0; i < 400; i++) sim.tick();
+  // Lock every node to its exact generation row
+  snapGenY(simNodes);
+
+  function linkPath(d) {
+    return `M${d.source.x},${d.source.y}L${d.target.x},${d.target.y}`;
+  }
+
+  // Apply positions immediately (before animation loop starts)
+  linkG.selectAll('.lk').attr('d', linkPath);
+  updateFamG(simNodes);
+  nodeG.selectAll('.node')
+    .attr('transform',d=>`translate(${d.x},${d.y})`);
+
+  // Resume async simulation — snap Y each tick so rows stay pixel-perfect
+  sim.on('tick',()=>{
+    snapGenY(simNodes);
+    linkG.selectAll('.lk').attr('d', linkPath);
+    updateFamG(simNodes);
+    nodeG.selectAll('.node')
+      .attr('transform',d=>`translate(${d.x},${d.y})`);
+  });
+  sim.alpha(0.3).restart();
+
+  // fitView now that nodes are pre-positioned
+  clearTimeout(window._fitTimer);
+  window._fitTimer = setTimeout(()=>fitView(true), 200);
+}
+
+function fitView(animated=true) {
+  // Always read current dimensions in case canvas resized after init
+  const cw = canvas.clientWidth  || svgEl.clientWidth  || 1280;
+  const ch = canvas.clientHeight || svgEl.clientHeight || 664;
+  const bb = g.node().getBBox();
+  if(!bb.width || !bb.height || bb.width < 100 || bb.height < 100) return;
+  const pad=80;
+  const scX = (cw - pad*2) / bb.width;
+  const scY = (ch - pad*2) / bb.height;
+  if(!isFinite(scX) || !isFinite(scY) || scX <= 0 || scY <= 0) return;
+  const sc = Math.min(scX, scY, 1.05);
+  const tx = (cw - bb.width*sc)/2 - bb.x*sc;
+  const ty = (ch - bb.height*sc)/2 - bb.y*sc;
+  (animated ? svg.transition().duration(750) : svg)
+    .call(zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(sc));
+}
+
+// ╔══════════════════════════════════════════════════════════════╗
+// ║  INTERACTIVE MAP                                             ║
+// ╚══════════════════════════════════════════════════════════════╝
+const MAP_REGIONS = [
+  /* ═══════════════════════════════════════════════════════════
+     Westeros political map — viewBox 440×1000
+     Coastline traced from pixel-scan of westeros-map2.jpg.
+     ═══════════════════════════════════════════════════════════ */
+
+  // ─── Beyond the Wall ───
+  { id:'beyond', name:'Más allá del Muro', house:null, noClick:true, mapColor:'#3a4858',
+    path:`M185,20 L220,15 L260,18 L300,22 L330,30
+      L345,55 L340,90 L348,125 L342,155 L340,172
+      L190,172 L192,150 L188,120 L192,90 L188,55 Z`,
+    lx:265, ly:95 },
+
+  // ─── The Wall ───
+  { id:'wall', name:'El Muro', house:null, noClick:true, mapColor:'#1a1a1a',
+    path:'M190,172 L340,172 L340,184 L190,184 Z',
+    lx:265, ly:178 },
+
+  // ─── The North (Stark) ───
+  { id:'north', name:'CASA STARK', house:'stark', mapColor:'#808080',
+    path:`M190,184 L340,184
+      L348,210 L342,240 L350,265 L345,290 L338,315
+      L330,340 L320,360 L308,378 L295,395 L280,408
+      L200,412 L185,405 L175,390
+      L170,365 L168,340 L172,315 L178,290 L182,265 L185,240 L190,210 Z`,
+    lx:260, ly:305 },
+
+  // ─── Bolton overlay ───
+  { id:'bolton_lands', name:'Bolton', house:'bolton', mapColor:'#cc4466',
+    path:'M290,240 L320,237 L323,263 L293,266 Z', lx:307, ly:251 },
+
+  // ─── The Neck ───
+  { id:'neck', name:'El Cuello', house:null, noClick:true, mapColor:'#3a4a3a',
+    path:`M175,390 L185,405 L200,412 L280,408 L295,395
+      L285,418 L270,432 L210,435 L190,428 L172,415 Z`,
+    lx:230, ly:415 },
+
+  // ─── Iron Islands (Greyjoy) ───
+  { id:'iron', name:'Islas del Hierro', house:'greyjoy', mapColor:'#4a4a55',
+    path:'M120,490 L138,482 L150,492 L152,510 L140,520 L125,516 L118,505 Z',
+    lx:136, ly:502 },
+  { id:'iron2', name:'', house:'greyjoy', noLabel:true, mapColor:'#4a4a55',
+    path:'M130,470 L146,464 L152,478 L140,486 L128,484 Z', lx:140, ly:476 },
+  { id:'iron3', name:'', house:'greyjoy', noLabel:true, mapColor:'#4a4a55',
+    path:'M118,525 L134,520 L138,536 L128,542 L116,538 Z', lx:128, ly:530 },
+
+  // ─── Riverlands (Tully) ───
+  { id:'river', name:'Tierras de los Ríos', house:'tully', mapColor:'#2a4a7a',
+    path:`M190,428 L210,435 L270,432 L285,418
+      L300,440 L310,465 L315,490 L312,515
+      L290,535 L265,542 L240,538 L215,530
+      L195,518 L180,500 L170,478 L175,455 Z`,
+    lx:245, ly:488 },
+
+  // ─── Frey overlay ───
+  { id:'twins_lands', name:'Frey', house:'frey', mapColor:'#556688',
+    path:'M210,432 L240,430 L242,450 L212,452 Z', lx:226, ly:442 },
+
+  // ─── The Vale (Arryn) ───
+  { id:'vale', name:'El Valle', house:'arryn', mapColor:'#6a99bb',
+    path:`M285,418 L295,395 L308,378 L320,360 L330,340 L338,315 L345,290
+      L355,310 L362,340 L358,370 L365,400 L360,430
+      L365,455 L358,480 L348,505 L335,520 L320,530
+      L312,515 L315,490 L310,465 L300,440 Z`,
+    lx:345, ly:420 },
+
+  // ─── Westerlands (Lannister) ───
+  { id:'west', name:'Tierras del Oeste', house:'lannister', mapColor:'#8a2222',
+    path:`M175,455 L190,428
+      L172,415 L175,390 L170,365 L168,340
+      L160,355 L155,380 L150,410 L148,440
+      L145,470 L148,500 L152,530 L158,555 L165,575 L170,590
+      L180,575 L190,555 L195,530 L195,510 L190,490 L182,472 Z`,
+    lx:165, ly:500 },
+
+  // ─── Crownlands ───
+  { id:'crown', name:'Tierras de la Corona', house:'baratheon', mapColor:'#c4a832',
+    path:`M265,542 L290,535 L312,515
+      L320,530 L335,520 L348,505
+      L358,525 L362,550 L358,575 L355,598 L348,615 L340,628
+      L328,636 L312,638 L298,630 L285,618 L275,600
+      L268,580 L265,560 Z`,
+    lx:330, ly:575 },
+
+  // ─── Dragonstone (Targaryen) ───
+  { id:'dragonstone', name:'Rocadragón', house:'targaryen', mapColor:'#993355',
+    path:'M378,525 L390,518 L395,535 L390,550 L382,548 L376,538 Z',
+    lx:386, ly:536 },
+
+  // ─── Stormlands (Baratheon) ───
+  { id:'storm', name:'Tierras de la Tormenta', house:'baratheon', mapColor:'#b8a822',
+    path:`M268,700 L268,580 L275,600 L285,618 L298,630 L312,638 L328,636
+      L340,628 L348,615
+      L358,635 L362,660 L358,685 L350,705 L342,722
+      L330,735 L315,742 L298,745 L282,742
+      L275,732 L270,718 Z`,
+    lx:325, ly:690 },
+
+  // ─── The Reach (Tyrell) ───
+  { id:'reach', name:'El Dominio', house:'tyrell', mapColor:'#2d7a2d',
+    path:`M170,590 L165,575 L158,555 L152,530 L148,500
+      L182,472 L190,490 L195,510 L195,530 L215,530 L240,538 L265,542
+      L268,580 L268,700
+      L270,718 L260,732
+      L245,745 L228,755 L210,758 L192,755
+      L175,745 L160,730 L148,712 L140,690
+      L135,665 L135,640 L140,615 L150,598 Z`,
+    lx:205, ly:660 },
+
+  // ─── Dorne (Martell) ───
+  { id:'dorne', name:'Dorne', house:'martell', mapColor:'#c87822',
+    path:`M148,712 L160,730 L175,745 L192,755 L210,758 L228,755
+      L245,745 L260,732 L270,718 L268,700
+      L270,718 L275,732 L282,742 L298,745 L315,742
+      L330,735 L342,722 L350,705
+      L365,722 L372,748 L368,778 L360,808
+      L348,835 L332,855 L315,868 L295,878 L275,875
+      L255,868 L235,855 L218,838 L202,818
+      L188,798 L175,775 L162,752 L152,732 Z`,
+    lx:290, ly:825 },
+
+  /* ═══ VASSAL HOUSE MARKERS ═══ */
+
+  // ── NORTH ──
+  { id:'mr_karstark', name:'Karstark', house:'karstark', mapColor:'#7a8a9a',
+    path:'M310,225 L335,222 L338,248 L313,251 Z', lx:324, ly:236 },
+  { id:'mr_umber', name:'Umber', house:'umber', mapColor:'#6a5040',
+    path:'M275,215 L300,212 L303,238 L278,241 Z', lx:289, ly:226 },
+  { id:'mr_mormont', name:'Mormont', house:'mormont', mapColor:'#5a7a5a',
+    path:'M175,245 L198,242 L201,268 L178,271 Z', lx:188, ly:256 },
+  { id:'mr_manderly', name:'Manderly', house:'manderly', mapColor:'#2a8a6a',
+    path:'M275,365 L300,362 L303,388 L278,391 Z', lx:289, ly:376 },
+  { id:'mr_reed', name:'Reed', house:'reed', mapColor:'#4a6a3a',
+    path:'M200,392 L225,389 L228,415 L203,418 Z', lx:214, ly:404 },
+  { id:'mr_glover', name:'Glover', house:'glover', mapColor:'#8a4a2a',
+    path:'M195,280 L220,277 L223,303 L198,306 Z', lx:209, ly:291 },
+  { id:'mr_hornwood', name:'Hornwood', house:'hornwood', mapColor:'#9a7a3a',
+    path:'M290,310 L315,307 L318,333 L293,336 Z', lx:304, ly:321 },
+  { id:'mr_dustin', name:'Dustin', house:'dustin', mapColor:'#8a7a5a',
+    path:'M215,345 L240,342 L243,368 L218,371 Z', lx:229, ly:356 },
+  { id:'mr_ryswell', name:'Ryswell', house:'ryswell', mapColor:'#6a3a3a',
+    path:'M195,330 L215,327 L218,348 L198,351 Z', lx:207, ly:339 },
+
+  // ── RIVERLANDS ──
+  { id:'mr_blackwood', name:'Blackwood', house:'blackwood', mapColor:'#2a2a4a',
+    path:'M210,475 L235,472 L238,498 L213,501 Z', lx:224, ly:486 },
+  { id:'mr_bracken', name:'Bracken', house:'bracken', mapColor:'#8a5a2a',
+    path:'M240,473 L265,470 L268,496 L243,499 Z', lx:254, ly:484 },
+  { id:'mr_mallister', name:'Mallister', house:'mallister', mapColor:'#5a3a7a',
+    path:'M185,458 L210,455 L213,481 L188,484 Z', lx:199, ly:469 },
+  { id:'mr_darry', name:'Darry', house:'darry', mapColor:'#3a5a3a',
+    path:'M268,505 L293,502 L296,528 L271,531 Z', lx:282, ly:516 },
+
+  // ── VALE ──
+  { id:'mr_royce', name:'Royce', house:'royce', mapColor:'#6a4a2a',
+    path:'M350,468 L373,465 L376,491 L353,494 Z', lx:363, ly:479 },
+  { id:'mr_corbray', name:'Corbray', house:'corbray', mapColor:'#5a5a8a',
+    path:'M355,425 L378,422 L381,448 L358,451 Z', lx:368, ly:436 },
+  { id:'mr_waynwood', name:'Waynwood', house:'waynwood', mapColor:'#3a7a3a',
+    path:'M348,388 L368,385 L371,408 L351,411 Z', lx:360, ly:397 },
+
+  // ── WESTERLANDS ──
+  { id:'mr_clegane', name:'Clegane', house:'clegane', mapColor:'#5a5a3a',
+    path:'M150,470 L170,467 L173,490 L153,493 Z', lx:162, ly:480 },
+  { id:'mr_crakehall', name:'Crakehall', house:'crakehall', mapColor:'#6a4a3a',
+    path:'M148,540 L168,537 L171,560 L151,563 Z', lx:160, ly:550 },
+  { id:'mr_marbrand', name:'Marbrand', house:'marbrand', mapColor:'#cc5a22',
+    path:'M155,508 L175,505 L178,528 L158,531 Z', lx:167, ly:518 },
+
+  // ── REACH ──
+  { id:'mr_hightower', name:'Hightower', house:'hightower', mapColor:'#8a8a9a',
+    path:'M145,688 L168,685 L171,711 L148,714 Z', lx:158, ly:699 },
+  { id:'mr_tarly', name:'Tarly', house:'tarly', mapColor:'#4a7a3a',
+    path:'M195,665 L218,662 L221,688 L198,691 Z', lx:208, ly:676 },
+  { id:'mr_redwyne', name:'Redwyne', house:'redwyne', mapColor:'#8a2a5a',
+    path:'M140,650 L163,647 L166,673 L143,676 Z', lx:153, ly:662 },
+  { id:'mr_florent', name:'Florent', house:'florent', mapColor:'#cc8a44',
+    path:'M190,615 L213,612 L216,638 L193,641 Z', lx:203, ly:626 },
+  { id:'mr_oakheart', name:'Oakheart', house:'oakheart', mapColor:'#5a8a3a',
+    path:'M165,598 L188,595 L191,621 L168,624 Z', lx:178, ly:609 },
+
+  // ── STORMLANDS ──
+  { id:'mr_dondarrion', name:'Dondarrion', house:'dondarrion', mapColor:'#6a3a8a',
+    path:'M285,665 L308,662 L311,688 L288,691 Z', lx:298, ly:676 },
+  { id:'mr_tarth', name:'Tarth', house:'tarth', mapColor:'#4a6acc',
+    path:'M348,660 L365,657 L367,680 L350,683 Z', lx:358, ly:670 },
+  { id:'mr_selmy', name:'Selmy', house:'selmy', mapColor:'#8a6a3a',
+    path:'M305,710 L328,707 L331,733 L308,736 Z', lx:318, ly:721 },
+  { id:'mr_connington', name:'Connington', house:'connington', mapColor:'#cc3a3a',
+    path:'M330,658 L353,655 L356,681 L333,684 Z', lx:343, ly:669 },
+  { id:'mr_swann', name:'Swann', house:'swann', mapColor:'#9a9a9a',
+    path:'M308,650 L331,647 L334,673 L311,676 Z', lx:321, ly:661 },
+
+  // ── DORNE ──
+  { id:'mr_dayne', name:'Dayne', house:'dayne', mapColor:'#7a5acc',
+    path:'M195,790 L218,787 L221,813 L198,816 Z', lx:208, ly:801 },
+  { id:'mr_yronwood', name:'Yronwood', house:'yronwood', mapColor:'#8a7a3a',
+    path:'M300,775 L323,772 L326,798 L303,801 Z', lx:313, ly:786 },
+  { id:'mr_fowler', name:'Fowler', house:'fowler', mapColor:'#4a7a9a',
+    path:'M248,825 L271,822 L274,848 L251,851 Z', lx:262, ly:836 },
+  { id:'mr_uller', name:'Uller', house:'uller', mapColor:'#cc6a22',
+    path:'M278,838 L301,835 L304,861 L281,864 Z', lx:291, ly:849 },
+
+  // ── IRON ISLANDS ──
+  { id:'mr_harlaw', name:'Harlaw', house:'harlaw', mapColor:'#5a5a6a',
+    path:'M122,468 L140,464 L143,480 L126,484 Z', lx:133, ly:474 },
+
+  // ── CROWNLANDS ──
+  { id:'mr_velaryon', name:'Velaryon', house:'velaryon', mapColor:'#3a8acc',
+    path:'M365,548 L380,545 L382,568 L367,571 Z', lx:374, ly:558 },
+  { id:'mr_celtigar', name:'Celtigar', house:'celtigar', mapColor:'#cc3a3a',
+    path:'M370,572 L383,569 L385,589 L372,592 Z', lx:378, ly:581 },
+  { id:'mr_stokeworth', name:'Stokeworth', house:'stokeworth', mapColor:'#5a8a5a',
+    path:'M310,565 L333,562 L336,588 L313,591 Z', lx:323, ly:576 },
+];
+
+function buildMap() {
+  const svg = document.getElementById('westeros-svg');
+  let h = '';
+
+  /* ── Regions — coordinates are already in 440×1000 viewBox space ── */
+  const drawnSigils = new Set();
+
+  MAP_REGIONS.forEach(r => {
+    const noLabel = r.noLabel || r.id==='iron2' || r.id==='iron3';
+    const col = r.mapColor || r.color || (r.house ? houseColor(r.house) : '#445566');
+    const clickable = !r.noClick && r.house && DB.houses[r.house];
+    const isMain = !r.id.startsWith('mr_') && !['twins_lands','bolton_lands','dragonstone','iron','iron2','iron3'].includes(r.id);
+    const smallRegion = !isMain;
+    const fs = smallRegion ? 6.5 : 10;
+
+    const sigilKey = r.house || r.id;
+    const showSigil = !noLabel && r.house && !drawnSigils.has(sigilKey);
+    const showLabel = !noLabel && r.name;
+    if(showSigil) drawnSigils.add(sigilKey);
+    const sigil = showSigil ? houseSigil(r.house) : '';
+
+    const fillOpacity = isMain ? 0.25 : 0.15;
+    const strokeCol = isMain ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.25)';
+    const strokeW = isMain ? 1.5 : 0.6;
+
+    h += `<g class="mreg${clickable?' mreg-click':' no-click'}" ${clickable?`onclick="mapFilter('${r.house}')"`:''}>
+      <path class="mreg-fill" d="${r.path}"
+        fill="${col}" fill-opacity="${fillOpacity}"
+        stroke="${strokeCol}"
+        stroke-width="${strokeW}"
+        stroke-linejoin="round"/>`;
+
+    if(sigil)
+      h += `<text x="${r.lx}" y="${r.ly-7}" text-anchor="middle" dominant-baseline="central"
+        font-size="${smallRegion?10:14}" opacity="${clickable?0.9:0.5}"
+        style="pointer-events:none">${sigil}</text>`;
+    if(showLabel)
+      h += `<text x="${r.lx}" y="${r.ly+(sigil?8:0)}" text-anchor="middle" dominant-baseline="central"
+        font-size="${fs}" fill="#ffffffdd"
+        font-weight="bold" letter-spacing="0.4"
+        stroke="#000" stroke-width="${isMain?1.5:0.8}" paint-order="stroke"
+        style="pointer-events:none">${r.name}</text>`;
+
+    h += `</g>`;
+  });
+
+  /* ── City/Castle markers (coordinates in 440×1000 viewBox space) ── */
+  const cities = [
+    { x:335, y:600, name:"Desembarco del Rey", major:true },
+    { x:240, y:295, name:'Invernalia', major:true },
+    { x:235, y:490, name:'Aguasdulces', major:false },
+    { x:365, y:430, name:'Nido de Águilas', major:false },
+    { x:155, y:545, name:'Roca Casterly', major:true },
+    { x:200, y:660, name:'Altojardín', major:true },
+    { x:320, y:860, name:'Lanza del Sol', major:true },
+    { x:394, y:540, name:'Rocadragón', major:false },
+    { x:265, y:178, name:'Castillo Negro', major:false },
+    { x:340, y:700, name:'Bastión de Tormentas', major:false },
+    { x:310, y:255, name:'Fuerte Terror', major:false },
+  ];
+  cities.forEach(c=>{
+    const r = c.major ? 3.5 : 2.5;
+    h += `<g opacity="0.85" style="pointer-events:none">
+      <rect x="${c.x-r}" y="${c.y-r}" width="${r*2}" height="${r*2}" fill="#c9a84c" stroke="#000" stroke-width="0.8" transform="rotate(45,${c.x},${c.y})"/>
+      <text x="${c.x}" y="${c.y+r+8}" text-anchor="middle" font-size="5.5" fill="#ffe8a0" stroke="#000" stroke-width="1" paint-order="stroke" font-weight="bold">${c.name}</text>
+    </g>`;
+  });
+
+  svg.innerHTML = h;
+}
+
+function openMap() {
+  buildMap();
+  document.getElementById('map-view').classList.add('active');
+  document.getElementById('map-btn').classList.add('active');
+}
+function closeMap() {
+  document.getElementById('map-view').classList.remove('active');
+  document.getElementById('map-btn').classList.remove('active');
+}
+window.mapFilter = function(houseId) {
+  activeHouse = houseId;
+  closeMap();
+  buildHouseFilters();
+  draw();
+};
+
+// ╔══════════════════════════════════════════════════════════════╗
+// ║  HOUSE FILTER BUTTONS (dynamic)                              ║
+// ╚══════════════════════════════════════════════════════════════╝
+let showAllHouses = false;
+function buildHouseFilters() {
+  const el = document.getElementById('house-filters');
+  el.innerHTML = '';
+  const all = document.createElement('button');
+  all.className='hbtn'+(activeHouse==='all'?' active':'');
+  all.dataset.h='all'; all.textContent='Todos';
+  all.onclick=()=>{ activeHouse='all'; buildHouseFilters(); draw(); };
+  el.appendChild(all);
+
+  // Determine which houses have characters
+  const usedHouses = new Set(DB.chars.map(c=>c.house).filter(Boolean));
+
+  // The 9 great houses always show even without characters
+  const greatHouses = ['stark','lannister','targaryen','baratheon','tully','tyrell','martell','greyjoy','arryn'];
+
+  Object.entries(DB.houses).forEach(([id,h])=>{
+    const isGreat = greatHouses.includes(id);
+    const hasChars = usedHouses.has(id);
+    const isActive = activeHouse === id;
+
+    // Show: great houses always, houses with chars always, others only if "showAllHouses"
+    if(!isGreat && !hasChars && !isActive && !showAllHouses) return;
+
+    const btn = document.createElement('button');
+    btn.className='hbtn'+(isActive?' active':'');
+    btn.dataset.h=id;
+    btn.textContent=`${h.sigil} ${h.name.replace('Casa ','').replace('House ','')}`;
+    btn.style.setProperty('--hc',h.color);
+    if(isActive){ btn.style.borderColor=h.color; btn.style.color=h.color; }
+    btn.onclick=()=>{ activeHouse=id; buildHouseFilters(); draw(); };
+    el.appendChild(btn);
+  });
+
+  // "Show more" toggle if there are hidden houses
+  const totalShown = el.querySelectorAll('.hbtn').length - 1; // minus "Todos"
+  const totalHouses = Object.keys(DB.houses).length;
+  if(totalShown < totalHouses) {
+    const more = document.createElement('button');
+    more.className='hbtn';
+    more.style.fontStyle='italic';
+    more.textContent=showAllHouses ? '« Menos' : `+${totalHouses - totalShown} más…`;
+    more.onclick=()=>{ showAllHouses=!showAllHouses; buildHouseFilters(); };
+    el.appendChild(more);
+  } else if(showAllHouses) {
+    const less = document.createElement('button');
+    less.className='hbtn';
+    less.style.fontStyle='italic';
+    less.textContent='« Menos';
+    less.onclick=()=>{ showAllHouses=false; buildHouseFilters(); };
+    el.appendChild(less);
+  }
+}
+
+// ╔══════════════════════════════════════════════════════════════╗
+// ║  ANCESTOR TREE                                               ║
+// ╚══════════════════════════════════════════════════════════════╝
+function renderAncestorSVG(rootId) {
+  const W=256, NODE_H=24, GEN_H=62, PAD=12, MAX_G=3;
+
+  function getNode(id,g,slot) {
+    if(g>MAX_G||!id) return null;
+    const c=charById(id); if(!c) return null;
+    const pids=DB.rels.filter(r=>(r.type==='parent'||r.type==='bastard')&&r.t===id).map(r=>r.s).slice(0,2);
+    return {id,name:c.name,house:c.house,status:c.status,g,slot,
+      p0:getNode(pids[0]||null,g+1,slot*2),
+      p1:getNode(pids[1]||null,g+1,slot*2+1)};
+  }
+
+  const tree=getNode(rootId,0,0);
+  let maxG=0;
+  (function findMax(n){if(!n)return;maxG=Math.max(maxG,n.g);findMax(n.p0);findMax(n.p1);})(tree);
+  const svgH=(maxG+1)*GEN_H+PAD*2;
+
+  function nx(g,s){return (s+0.5)*W/Math.pow(2,g);}
+  function ny(g){return svgH-PAD-g*GEN_H;}
+
+  let lineSVG='', nodeSVG='';
+  (function render(n){
+    if(!n) return;
+    const px=nx(n.g,n.slot), py=ny(n.g);
+    [n.p0,n.p1].forEach(p=>{
+      if(!p) return;
+      const cx=nx(p.g,p.slot), cy=ny(p.g);
+      const midY=(py-NODE_H/2+cy+NODE_H/2)/2;
+      lineSVG+=`<path d="M${px},${py-NODE_H/2}V${midY}H${cx}V${cy+NODE_H/2}" fill="none" stroke="#5a5a80" stroke-width="1.3" opacity="0.65"/>`;
+      render(p);
+    });
+    const count=Math.pow(2,n.g);
+    const nw=Math.max(26, Math.min(70, Math.floor(W/count)-5));
+    const x=px-nw/2, y=py-NODE_H/2;
+    const col=houseColor(n.house);
+    const isDead=n.status==='dead', isSel=n.id===rootId;
+    const parts=n.name.split(' ');
+    let lbl=parts[0];
+    if(nw>46&&parts.length>1) lbl+=' '+parts.slice(1)[0][0]+'.';
+    if(lbl.length>Math.floor(nw/5.5)) lbl=lbl.slice(0,Math.floor(nw/5.5)-1)+'…';
+    const fs=Math.max(6.5,Math.min(9.5,nw/8));
+    nodeSVG+=`<g class="anc-node" onclick="focusChar('${n.id}')" style="cursor:pointer">
+      <title>${n.name} (${houseName(n.house)})</title>
+      <rect x="${x}" y="${y}" width="${nw}" height="${NODE_H}" rx="4"
+        fill="${col}${isDead?'28':'48'}" stroke="${col}" stroke-width="${isSel?2.2:1}"/>
+      <rect x="${x}" y="${y}" width="5" height="${NODE_H}" rx="2" fill="${col}dd"/>
+      <text x="${px+2}" y="${py}" text-anchor="middle" dominant-baseline="central"
+        font-size="${fs}px" fill="${isDead?'#8888a0':'#d4ceb8'}"
+        font-weight="${isSel?'bold':'normal'}">${lbl}</text>
+      ${isDead?`<text x="${x+nw-3}" y="${y+3}" text-anchor="end" dominant-baseline="hanging" font-size="7px" fill="#e03030">✕</text>`:''}
+    </g>`;
+  })(tree);
+
+  const noAncestors = !tree?.p0 && !tree?.p1;
+  if(noAncestors) return `<p style="color:var(--dim);font-size:.82rem;padding:12px 0;text-align:center">Sin ancestros registrados</p>`;
+  return `<div style="padding:10px 0;overflow-x:auto">
+    <svg width="${W}" height="${svgH}" style="display:block;overflow:visible;font-family:inherit">
+      ${lineSVG}${nodeSVG}
+    </svg>
+    <p style="font-size:.68rem;color:var(--dim);margin-top:8px;text-align:center">Clic en un nodo para ir a ese personaje</p>
+  </div>`;
+}
+
+// ╔══════════════════════════════════════════════════════════════╗
+// ║  INFO PANEL                                                  ║
+// ╚══════════════════════════════════════════════════════════════╝
+function openInfo(id) {
+  const c = charById(id);
+  if(!c) return;
+  selCharId = id;
+  nodeG.selectAll('.node').classed('selected', d=>d.id===id);
+
+  const col = houseColor(c.house);
+  const statusMap={alive:'Vivo/a',dead:'Fallecido/a',unknown:'Desaparecido/a'};
+
+  const rels = [];
+  DB.rels.forEach(r=>{
+    const isS=(r.s===id), isT=(r.t===id);
+    if(!isS&&!isT) return;
+    const otherId=isS?r.t:r.s;
+    const other=charById(otherId);
+    if(!other) return;
+    let label='';
+    if(r.type==='married') label='💍 Cónyuge / Pareja';
+    else if(isS) label='👶 Hijo/a';
+    else label='👤 Padre / Madre';
+    rels.push({label,other,rtype:r.type});
+  });
+
+  document.getElementById('info-inner').innerHTML=`
+    <div class="ip-tabs">
+      <button class="ip-tab active" onclick="switchInfoTab('info')">📋 Info</button>
+      <button class="ip-tab" onclick="switchInfoTab('arbol')">🌳 Árbol</button>
+    </div>
+    <div class="ip-tab-body active" id="ip-info">
+      <div class="pi-badge" style="background:${col}20;color:${col};border:1px solid ${col}50">
+        ${houseSigil(c.house)} ${houseName(c.house)}
+      </div>
+      <div class="pi-name">${c.name}</div>
+      <div class="pi-title">${c.title||''}</div>
+      <span class="pi-status ${c.status}">${statusMap[c.status]||c.status}</span>
+      <div class="pi-desc">${c.desc||'Sin descripción.'}</div>
+      ${rels.length?`<div class="pi-rels-h">Relaciones</div>${rels.map(r=>`
+        <div class="pi-rel" onclick="focusChar('${r.other.id}')">
+          <span class="rn">${r.other.name}</span>
+          <span class="rt">${r.label}</span>
+        </div>`).join('')}`:''}
+      <div style="margin-top:20px;border-top:1px solid var(--border);padding-top:14px">
+        <button class="btn-sm" onclick="editCharFromInfo('${c.id}')" style="color:var(--gold);border-color:var(--gold2)">✏️ Editar</button>
+      </div>
+    </div>
+    <div class="ip-tab-body" id="ip-arbol">
+      ${renderAncestorSVG(id)}
+    </div>
+  `;
+  document.getElementById('info-panel').classList.add('open');
+}
+
+window.switchInfoTab = function(tab) {
+  document.querySelectorAll('.ip-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.ip-tab-body').forEach(b => b.classList.remove('active'));
+  const idx = tab==='info' ? 0 : 1;
+  document.querySelectorAll('.ip-tab')[idx]?.classList.add('active');
+  document.getElementById('ip-'+tab)?.classList.add('active');
+};
+
+window.focusChar=function(id){
+  openInfo(id);
+  const nd=simNodes.find(n=>n.id===id);
+  if(nd) svg.transition().duration(500).call(zoom.translateTo, nd.x, nd.y);
+};
+
+window.editCharFromInfo=function(id){
+  document.getElementById('info-panel').classList.remove('open');
+  openEditor('chars');
+  setTimeout(()=>loadCharForm(id), 100);
+};
+
+document.getElementById('close-info').onclick=()=>{
+  document.getElementById('info-panel').classList.remove('open');
+  selCharId=null;
+  nodeG.selectAll('.node').classed('selected',false);
+};
+svg.on('click',()=>{
+  document.getElementById('info-panel').classList.remove('open');
+  selCharId=null;
+  nodeG.selectAll('.node').classed('selected',false);
+});
+
+// ╔══════════════════════════════════════════════════════════════╗
+// ║  EDITOR                                                      ║
+// ╚══════════════════════════════════════════════════════════════╝
+let edActiveTab='chars';
+let charEditMode=null, relEditMode=null, houseEditMode=null;
+let charFilterQ='', relFilterQ='';
+
+function openEditor(tab='chars') {
+  document.getElementById('editor-modal').classList.add('open');
+  switchEdTab(tab||edActiveTab);
+}
+
+document.getElementById('editor-btn').onclick=()=>openEditor();
+document.getElementById('close-editor').onclick=()=>{
+  document.getElementById('editor-modal').classList.remove('open');
+};
+document.getElementById('editor-modal').onclick=e=>{
+  if(e.target===document.getElementById('editor-modal'))
+    document.getElementById('editor-modal').classList.remove('open');
+};
+
+document.querySelectorAll('.etab').forEach(btn=>{
+  btn.onclick=()=>switchEdTab(btn.dataset.tab);
+});
+
+function switchEdTab(tab) {
+  edActiveTab=tab;
+  document.querySelectorAll('.etab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active',p.id==='tab-'+tab));
+  if(tab==='chars')  renderCharList();
+  if(tab==='rels')   renderRelList();
+  if(tab==='houses') renderHouseList();
+}
+
+// ── House select populator ──
+function populateHouseSelect(selId, selectedVal='') {
+  const sel=document.getElementById(selId);
+  sel.innerHTML='<option value="">— Sin casa —</option>';
+  Object.entries(DB.houses).forEach(([id,h])=>{
+    const o=document.createElement('option');
+    o.value=id; o.textContent=h.sigil+' '+h.name;
+    if(id===selectedVal) o.selected=true;
+    sel.appendChild(o);
+  });
+}
+function populateCharSelect(selId, selectedVal='', exclude='') {
+  const sel=document.getElementById(selId);
+  sel.innerHTML='<option value="">— Seleccionar —</option>';
+  [...DB.chars].sort((a,b)=>a.name.localeCompare(b.name,undefined,{ignorePunctuation:true})).forEach(c=>{
+    if(c.id===exclude) return;
+    const o=document.createElement('option');
+    o.value=c.id;
+    const h=DB.houses[c.house];
+    o.textContent=(h?h.sigil+' ':'')+c.name;
+    if(c.id===selectedVal) o.selected=true;
+    sel.appendChild(o);
+  });
+}
+
+// ─── CHAR LIST ───
+function renderCharList() {
+  const q=charFilterQ.toLowerCase();
+  const list=document.getElementById('ed-char-list');
+  list.innerHTML='';
+  document.getElementById('char-count').textContent=DB.chars.length;
+  const items=DB.chars.filter(c=>!q||c.name.toLowerCase().includes(q)||
+    (DB.houses[c.house]||{name:''}).name.toLowerCase().includes(q));
+  items.sort((a,b)=>a.name.localeCompare(b.name,undefined,{ignorePunctuation:true}));
+  items.forEach(c=>{
+    const col=houseColor(c.house);
+    const d=document.createElement('div');
+    d.className='ed-item'+(charEditMode===c.id?' active':'');
+    d.innerHTML=`
+      <div class="ei-badge" style="background:${col}"></div>
+      <div>
+        <div class="ei-name">${c.name}</div>
+        <div class="ei-sub">${houseSigil(c.house)} ${houseName(c.house)} • Gen ${c.gen}</div>
+      </div>
+      <button class="ei-del" data-id="${c.id}" title="Eliminar">🗑</button>`;
+    d.querySelector('.ei-del').onclick=e=>{ e.stopPropagation(); deleteChar(c.id); };
+    d.onclick=()=>loadCharForm(c.id);
+    list.appendChild(d);
+  });
+}
+
+document.getElementById('char-filter-input').oninput=e=>{ charFilterQ=e.target.value; renderCharList(); };
+
+document.getElementById('new-char-btn').onclick=()=>loadCharForm(null);
+
+// ─── SEARCHABLE SELECT ───
+let _ssels = {};
+
+function makeSsel(wrapId, placeholder, excludeId) {
+  const wrap = document.getElementById(wrapId);
+  if(!wrap) return null;
+  wrap.innerHTML = '';
+
+  const inp = document.createElement('input');
+  inp.type = 'text';
+  inp.placeholder = placeholder || 'Buscar…';
+  inp.autocomplete = 'off';
+
+  const drop = document.createElement('div');
+  drop.className = 'ssel-drop';
+
+  wrap.appendChild(inp);
+  wrap.appendChild(drop);
+
+  let _val = '', _opts = [], _hi = -1;
+
+  function getOpts(filter) {
+    const f = (filter||'').toLowerCase();
+    return [{id:'',name:'— ninguno —'}].concat(
+      DB.chars
+        .filter(c=>c.id!==excludeId && (!f||c.name.toLowerCase().includes(f)))
+        .sort((a,b)=>a.name.localeCompare(b.name))
+        .map(c=>({id:c.id,name:c.name}))
+    );
+  }
+
+  function renderDrop(filter) {
+    drop.innerHTML=''; _hi=-1;
+    _opts = getOpts(filter);
+    _opts.forEach((o,i)=>{
+      const d=document.createElement('div');
+      d.className='ssel-opt'+(o.id===_val?' hi':'');
+      d.textContent=o.name;
+      d.addEventListener('mousedown',e=>{ e.preventDefault(); select(o.id,o.name); });
+      drop.appendChild(d);
+    });
+    if(!_opts.length) {
+      const d=document.createElement('div');
+      d.className='ssel-opt'; d.style.color='var(--dim)'; d.textContent='Sin resultados';
+      drop.appendChild(d);
+    }
+  }
+
+  function select(id,name) {
+    _val=id; inp.value=id?name:'';
+    drop.classList.remove('open');
+  }
+
+  inp.addEventListener('focus', ()=>{ renderDrop(''); drop.classList.add('open'); });
+  inp.addEventListener('input', ()=>{ if(_val){_val='';} renderDrop(inp.value); drop.classList.add('open'); });
+  inp.addEventListener('blur',  ()=>{ setTimeout(()=>{ drop.classList.remove('open'); if(!_val) inp.value=''; },160); });
+  inp.addEventListener('keydown', e=>{
+    const items=drop.querySelectorAll('.ssel-opt');
+    if(e.key==='ArrowDown'){ e.preventDefault(); _hi=Math.min(_hi+1,items.length-1); items.forEach((el,i)=>el.classList.toggle('hi',i===_hi)); }
+    else if(e.key==='ArrowUp'){ e.preventDefault(); _hi=Math.max(_hi-1,0); items.forEach((el,i)=>el.classList.toggle('hi',i===_hi)); }
+    else if(e.key==='Enter'&&_hi>=0&&_opts[_hi]){ e.preventDefault(); select(_opts[_hi].id,_opts[_hi].name); }
+    else if(e.key==='Escape'){ drop.classList.remove('open'); }
+  });
+
+  const w = {
+    getValue(){ return _val; },
+    setValue(id){ _val=id||''; const c=id?charById(id):null; inp.value=c?c.name:''; }
+  };
+  _ssels[wrapId]=w;
+  return w;
+}
+
+// ─── CHAR FORM ───
+let cfChildIds=[];
+let _cfP1=null,_cfP2=null,_cfChildAdd=null;
+
+function renderChildChips() {
+  const el=document.getElementById('cf-children-chips');
+  el.innerHTML='';
+  cfChildIds.forEach(cid=>{
+    const c=charById(cid); if(!c) return;
+    const chip=document.createElement('span'); chip.className='chip';
+    chip.innerHTML=`${c.name}<button class="chip-x" title="Quitar">✕</button>`;
+    chip.querySelector('.chip-x').onclick=()=>{ cfChildIds=cfChildIds.filter(x=>x!==cid); renderChildChips(); };
+    el.appendChild(chip);
+  });
+}
+
+function loadCharForm(id) {
+  charEditMode=id;
+  renderCharList();
+  const c=id?charById(id):null;
+  document.getElementById('char-form-empty').style.display='none';
+  document.getElementById('char-form').style.display='block';
+  document.getElementById('char-form-title').textContent=id?'Editar Personaje':'Nuevo Personaje';
+  document.getElementById('cf-id').value=id||'';
+  document.getElementById('cf-name').value=c?c.name:'';
+  document.getElementById('cf-gen').value=c?c.gen:2;
+  document.getElementById('cf-status').value=c?c.status:'alive';
+  document.getElementById('cf-title').value=c?(c.title||''):'';
+  document.getElementById('cf-desc').value=c?(c.desc||''):'';
+  document.querySelectorAll('input[name="cf-gender"]').forEach(r=>r.checked=(r.value===(c?c.gender:'m')));
+  populateHouseSelect('cf-house', c?c.house:'');
+  // Init searchable selects
+  _cfP1=makeSsel('cf-parent1-wrap','Buscar padre/madre…',id||'_none_');
+  _cfP2=makeSsel('cf-parent2-wrap','Buscar padre/madre…',id||'_none_');
+  _cfChildAdd=makeSsel('cf-child-add-wrap','Buscar hijo/a…',id||'_none_');
+  if(id){
+    const parents=DB.rels.filter(r=>(r.type==='parent'||r.type==='bastard')&&r.t===id).map(r=>r.s);
+    _cfP1.setValue(parents[0]||'');
+    _cfP2.setValue(parents[1]||'');
+    cfChildIds=DB.rels.filter(r=>(r.type==='parent'||r.type==='bastard')&&r.s===id).map(r=>r.t);
+  } else {
+    cfChildIds=[];
+  }
+  renderChildChips();
+}
+
+document.getElementById('cf-child-add-btn').onclick=()=>{
+  const cid=_cfChildAdd?.getValue();
+  if(!cid) return;
+  const editId=document.getElementById('cf-id').value;
+  if(cid===editId||cfChildIds.includes(cid)) return;
+  cfChildIds.push(cid); renderChildChips(); _cfChildAdd?.setValue('');
+};
+
+document.getElementById('cf-save').onclick=()=>{
+  const name=document.getElementById('cf-name').value.trim();
+  if(!name){ toast('⚠ El nombre es obligatorio'); return; }
+  const id=document.getElementById('cf-id').value||uid();
+  const gender=document.querySelector('input[name="cf-gender"]:checked').value;
+  const data={
+    id, name,
+    house:document.getElementById('cf-house').value||'',
+    gen:parseInt(document.getElementById('cf-gen').value)||0,
+    gender,
+    status:document.getElementById('cf-status').value,
+    title:document.getElementById('cf-title').value.trim(),
+    desc:document.getElementById('cf-desc').value.trim(),
+  };
+  const idx=DB.chars.findIndex(c=>c.id===id);
+  if(idx>=0) DB.chars[idx]={...DB.chars[idx],...data};
+  else DB.chars.push(data);
+  // ── Sync parent-child relationships ──
+  const p1=_cfP1?.getValue()||'';
+  const p2=_cfP2?.getValue()||'';
+  // Parents of this char (t===id)
+  DB.rels=DB.rels.filter(r=>!((r.type==='parent'||r.type==='bastard')&&r.t===id));
+  if(p1) DB.rels.push({id:uid(),s:p1,t:id,type:'parent'});
+  if(p2&&p2!==p1) DB.rels.push({id:uid(),s:p2,t:id,type:'parent'});
+  // Children of this char (s===id)
+  DB.rels=DB.rels.filter(r=>!((r.type==='parent'||r.type==='bastard')&&r.s===id));
+  cfChildIds.filter(cid=>cid!==id).forEach(cid=>DB.rels.push({id:uid(),s:id,t:cid,type:'parent'}));
+  saveDB(); draw(); renderCharList(); renderRelList();
+  charEditMode=id;
+  toast(idx>=0?'✅ Personaje actualizado':'✅ Personaje añadido');
+};
+
+document.getElementById('cf-cancel').onclick=()=>{
+  charEditMode=null;
+  document.getElementById('char-form').style.display='none';
+  document.getElementById('char-form-empty').style.display='block';
+  renderCharList();
+};
+
+function deleteChar(id) {
+  if(!confirm(`¿Eliminar a "${charById(id)?.name}"? También se eliminarán sus relaciones.`)) return;
+  DB.chars=DB.chars.filter(c=>c.id!==id);
+  DB.rels=DB.rels.filter(r=>r.s!==id&&r.t!==id);
+  if(charEditMode===id){ charEditMode=null; document.getElementById('char-form').style.display='none'; document.getElementById('char-form-empty').style.display='block'; }
+  saveDB(); draw(); renderCharList(); renderRelList();
+  toast('🗑 Personaje eliminado');
+}
+
+// ─── REL LIST ───
+function renderRelList() {
+  const q=relFilterQ.toLowerCase();
+  const list=document.getElementById('ed-rel-list');
+  list.innerHTML='';
+  document.getElementById('rel-count').textContent=DB.rels.length;
+  const items=DB.rels.filter(r=>{
+    if(!q) return true;
+    const a=charById(r.s), b=charById(r.t);
+    return (a&&a.name.toLowerCase().includes(q))||(b&&b.name.toLowerCase().includes(q));
+  });
+  const typeLabel={married:'💍 Matrimonio',parent:'👶 Padre/Madre',bastard:'🔱 Bastardo'};
+  items.forEach(r=>{
+    const a=charById(r.s), b=charById(r.t);
+    if(!a||!b) return;
+    const d=document.createElement('div');
+    d.className='ed-item';
+    d.innerHTML=`
+      <div style="flex:1;min-width:0">
+        <div class="ei-name" style="font-size:.78rem">${a.name} → ${b.name}</div>
+        <div class="ei-sub">${typeLabel[r.type]||r.type}</div>
+      </div>
+      <button class="ei-del" data-id="${r.id}" title="Eliminar">🗑</button>`;
+    d.querySelector('.ei-del').onclick=e=>{ e.stopPropagation(); deleteRel(r.id); };
+    list.appendChild(d);
+  });
+}
+
+document.getElementById('rel-filter-input').oninput=e=>{ relFilterQ=e.target.value; renderRelList(); };
+let _rfA=null, _rfB=null;
+document.getElementById('new-rel-btn').onclick=()=>{
+  relEditMode='new';
+  document.getElementById('rel-form-empty').style.display='none';
+  document.getElementById('rel-form').style.display='block';
+  document.getElementById('rf-id').value='';
+  _rfA=makeSsel('rf-a-wrap','Buscar personaje A…');
+  _rfB=makeSsel('rf-b-wrap','Buscar personaje B…');
+  document.querySelector('input[name="rf-type"][value="parent"]').checked=true;
+};
+
+document.getElementById('rf-save').onclick=()=>{
+  const a=_rfA?.getValue()||'';
+  const b=_rfB?.getValue()||'';
+  if(!a||!b){ toast('⚠ Selecciona ambos personajes'); return; }
+  if(a===b){ toast('⚠ Los personajes deben ser distintos'); return; }
+  const type=document.querySelector('input[name="rf-type"]:checked').value;
+  // Prevent duplicate
+  const dup=DB.rels.find(r=>(r.s===a&&r.t===b&&r.type===type)||(r.s===b&&r.t===a&&r.type===type));
+  if(dup){ toast('⚠ Esta relación ya existe'); return; }
+  DB.rels.push({id:uid(),s:a,t:b,type});
+  document.getElementById('rel-form').style.display='none';
+  document.getElementById('rel-form-empty').style.display='block';
+  relEditMode=null;
+  saveDB(); draw(); renderRelList();
+  toast('✅ Relación añadida');
+};
+
+document.getElementById('rf-cancel').onclick=()=>{
+  relEditMode=null;
+  document.getElementById('rel-form').style.display='none';
+  document.getElementById('rel-form-empty').style.display='block';
+};
+
+function deleteRel(id) {
+  DB.rels=DB.rels.filter(r=>r.id!==id);
+  saveDB(); draw(); renderRelList();
+  toast('🗑 Relación eliminada');
+}
+
+// ─── HOUSE LIST ───
+const COLOR_PRESETS=['#8fa8b8','#d4af37','#cc3322','#7952c7','#4a90d9','#4a8c3f','#d4771a','#607080','#6ab0d4','#8b2020','#7a6a50','#c07040','#50a090','#9060b0'];
+
+function renderHouseList() {
+  const list=document.getElementById('ed-house-list');
+  list.innerHTML='';
+  document.getElementById('house-count').textContent=Object.keys(DB.houses).length;
+  Object.entries(DB.houses).forEach(([id,h])=>{
+    const d=document.createElement('div');
+    d.className='ed-item'+(houseEditMode===id?' active':'');
+    d.innerHTML=`
+      <div class="ei-badge" style="background:${h.color}"></div>
+      <div style="font-size:1.2rem">${h.sigil}</div>
+      <div class="ei-name">${h.name}</div>
+      <button class="ei-del" data-id="${id}" title="Eliminar">🗑</button>`;
+    d.querySelector('.ei-del').onclick=e=>{ e.stopPropagation(); deleteHouse(id); };
+    d.onclick=()=>loadHouseForm(id);
+    list.appendChild(d);
+  });
+  // Build color presets UI
+  const cp=document.getElementById('color-presets');
+  if(cp){
+    cp.innerHTML='';
+    COLOR_PRESETS.forEach(c=>{
+      const div=document.createElement('div');
+      div.className='color-preset';
+      div.style.background=c;
+      div.title=c;
+      div.onclick=()=>{ document.getElementById('hf-color').value=c; };
+      cp.appendChild(div);
+    });
+  }
+}
+
+document.getElementById('new-house-btn').onclick=()=>loadHouseForm(null);
+
+function loadHouseForm(id) {
+  houseEditMode=id;
+  renderHouseList();
+  const h=id?DB.houses[id]:null;
+  document.getElementById('house-form-empty').style.display='none';
+  document.getElementById('house-form').style.display='block';
+  document.getElementById('house-form-title').textContent=id?'Editar Casa':'Nueva Casa';
+  document.getElementById('hf-id').value=id||'';
+  document.getElementById('hf-name').value=h?h.name:'';
+  document.getElementById('hf-color').value=h?h.color:'#888888';
+  document.getElementById('hf-sigil').value=h?h.sigil:'';
+}
+
+document.getElementById('hf-save').onclick=()=>{
+  const name=document.getElementById('hf-name').value.trim();
+  if(!name){ toast('⚠ El nombre es obligatorio'); return; }
+  const id=document.getElementById('hf-id').value || name.toLowerCase().replace(/\s+/g,'_').replace(/[^a-z0-9_]/g,'');
+  DB.houses[id]={
+    name, color:document.getElementById('hf-color').value,
+    sigil:document.getElementById('hf-sigil').value.trim()||'🏰'
+  };
+  houseEditMode=id;
+  saveDB(); buildHouseFilters(); draw(); renderHouseList();
+  document.getElementById('hf-id').value=id;
+  toast('✅ Casa guardada');
+};
+
+document.getElementById('hf-cancel').onclick=()=>{
+  houseEditMode=null;
+  document.getElementById('house-form').style.display='none';
+  document.getElementById('house-form-empty').style.display='block';
+  renderHouseList();
+};
+
+function deleteHouse(id) {
+  if(!confirm(`¿Eliminar la ${DB.houses[id]?.name}? Los personajes de esta casa quedarán sin casa.`)) return;
+  delete DB.houses[id];
+  DB.chars.forEach(c=>{ if(c.house===id) c.house=''; });
+  if(houseEditMode===id){ houseEditMode=null; document.getElementById('house-form').style.display='none'; document.getElementById('house-form-empty').style.display='block'; }
+  if(activeHouse===id) activeHouse='all';
+  saveDB(); buildHouseFilters(); draw(); renderHouseList();
+  toast('🗑 Casa eliminada');
+}
+
+// ─── EXPORT / IMPORT / RESET ───
+document.getElementById('btn-export').onclick=()=>{
+  const blob=new Blob([JSON.stringify(DB,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url;
+  a.download='got-arbol-'+new Date().toISOString().slice(0,10)+'.json';
+  a.click(); URL.revokeObjectURL(url);
+  toast('📤 Exportado correctamente');
+};
+
+document.getElementById('btn-import').onclick=()=>document.getElementById('import-file').click();
+document.getElementById('import-file').onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{
+      const data=JSON.parse(ev.target.result);
+      if(!data.chars||!data.rels||!data.houses) throw new Error('Formato inválido');
+      DB=data; saveDB(); buildHouseFilters(); draw(); renderCharList(); renderRelList(); renderHouseList();
+      toast('📥 Importado correctamente');
+    }catch(err){ toast('⚠ Error al importar: '+err.message); }
+  };
+  r.readAsText(f);
+  e.target.value='';
+};
+
+document.getElementById('btn-reset').onclick=()=>{
+  if(!confirm('¿Restablecer todos los datos? Se perderán tus cambios.')) return;
+  DB={houses:deepCopy(DEFAULT_HOUSES),chars:deepCopy(DEFAULT_CHARS),rels:deepCopy(DEFAULT_RELS)};
+  localStorage.removeItem(LS_KEY);
+  activeHouse='all'; searchQ='';
+  buildHouseFilters(); draw(); renderCharList(); renderRelList(); renderHouseList();
+  toast('↺ Datos restablecidos');
+};
+
+// ╔══════════════════════════════════════════════════════════════╗
+// ║  SEARCH                                                      ║
+// ╚══════════════════════════════════════════════════════════════╝
+document.getElementById('search').oninput=e=>{
+  searchQ=e.target.value.toLowerCase().trim();
+  draw();
+};
+
+// ╔══════════════════════════════════════════════════════════════╗
+// ║  ZOOM CONTROLS                                               ║
+// ╚══════════════════════════════════════════════════════════════╝
+document.getElementById('zi').onclick=()=>svg.transition().call(zoom.scaleBy,1.45);
+document.getElementById('zo').onclick=()=>svg.transition().call(zoom.scaleBy,0.7);
+document.getElementById('zr').onclick=()=>fitView(true);
+
+window.addEventListener('resize',()=>{ W=canvas.clientWidth; H=canvas.clientHeight; });
+
+// ╔══════════════════════════════════════════════════════════════╗
+// ║  INIT                                                        ║
+// ╚══════════════════════════════════════════════════════════════╝
+buildHouseFilters();
+draw();
+</script>
+</body>
+</html>
