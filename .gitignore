@@ -1,0 +1,24 @@
+# Embedded git repos (manage separately)
+medieval-card-game/
+
+# Personal / private files
+image.webp
+Privado/
+Crear_Carpeta_Protegida.ps1
+Cartas_Nahkor_Imagenes.docx
+Curriculum/
+Setup Guide In-Editor Tutorial/
+
+# Claude worktrees
+.claude/worktrees/
+.claude/settings.local.json
+.claude/launch.json
+
+# Secrets
+*.cred
+.env
+*.keystore
+
+# OS
+.DS_Store
+Thumbs.db

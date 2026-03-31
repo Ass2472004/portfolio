@@ -541,4 +541,201 @@ const DEFAULT_CHARS = [
 {id:'alys_k',    name:'Alys Karstark', house:'karstark', gender:'f', gen:2, status:'alive',
  title:'Lady de Bastión Kar',
  desc:'Hija de Rickard Karstark. Luchó por los Stark en la Batalla de Invernalia.'},
+
+// ══════════════════════════════════════════════════════════════════
+// GUARDIA DE LA NOCHE
+// ══════════════════════════════════════════════════════════════════
+{id:'alliser_t', name:'Alliser Thorne', house:'nights_watch', gender:'m', gen:0, status:'dead',
+ title:'Maestro de Armas, Lord Comandante (interino)',
+ desc:'Instructor de combate en el Muro. Antagonista de Jon Snow. Organizó el motín que mató a Jon. Ejecutado por Jon al resucitar. Su dureza ocultaba un rígido código de honor.'},
+{id:'edd_t',     name:'Dolorous Edd', house:'nights_watch', gender:'m', gen:1, status:'dead',
+ title:'Lord Comandante de la Guardia de la Noche',
+ desc:'Veterano pesimista pero absolutamente leal. Amigo íntimo de Jon Snow, Sam y Grenn. Nombrado Lord Comandante del Muro. Murió durante la Batalla de Invernalia.'},
+{id:'grenn',     name:'Grenn', house:'nights_watch', gender:'m', gen:2, status:'dead',
+ title:'Hermano Juramentado',
+ desc:'Miembro fiel de la Guardia de la Noche. Amigo de Jon y Sam desde el entrenamiento. Murió heroicamente solo frente a un gigante para defender el túnel del Muro.'},
+{id:'pypar',     name:'Pypar', house:'nights_watch', gender:'m', gen:2, status:'dead',
+ title:'Hermano Juramentado, arquero',
+ desc:'Hermano de la Guardia de la Noche. Amigo de Jon y Sam. Arquero hábil. Murió durante el asalto al Muro por los Pueblos Libres.'},
+{id:'qhorin',    name:'Qhorin Halfhand', house:'nights_watch', gender:'m', gen:0, status:'dead',
+ title:'Explorador élite de la Guardia de la Noche',
+ desc:'Legendario explorador más allá del Muro. Capturado con Jon Snow por los salvajes. Se dejó matar por Jon deliberadamente para que este se infiltrase entre los Pueblos Libres.'},
+{id:'gilly',     name:'Gilly', house:'nights_watch', gender:'f', gen:2, status:'alive',
+ title:'Esposa de Samwell Tarly',
+ desc:'Hija y esposa de Craster (por incesto). Escapó del Torreón de Craster con Sam llevando a su hijo bebé. Vivió con Sam en Antigua mientras él estudiaba para convertirse en Maestre.'},
+{id:'janos_s',   name:'Janos Slynt', house:'nights_watch', gender:'m', gen:0, status:'dead',
+ title:'Comandante de la Guardia de la Ciudad',
+ desc:'Comandante corrupto de la Guardia de la Ciudad. Traicionó a Ned Stark. Enviado al Muro por Tyrion. Decapitado por Jon Snow al negarse públicamente a obedecer órdenes.'},
+
+// ══════════════════════════════════════════════════════════════════
+// PUEBLOS LIBRES (SALVAJES)
+// ══════════════════════════════════════════════════════════════════
+{id:'mance',     name:'Mance Rayder', house:'freefolk', gender:'m', gen:0, status:'dead',
+ title:'El Rey más Allá del Muro',
+ desc:'Antiguo hermano de la Guardia de la Noche que abandonó sus votos. Unificó a todos los clanes salvajes. Lideró la marcha hacia el Muro para huir de los Caminantes Blancos. Ejecutado por Stannis, resucitado brevemente por Melisandre.'},
+{id:'tormund',   name:'Tormund Matagigantes', house:'freefolk', gender:'m', gen:1, status:'alive',
+ title:'Líder de los Pueblos Libres',
+ desc:'El más carismático y feroz de los líderes salvajes. Aliado de Jon Snow tras la Batalla del Muro. Se enamoró de Brienne sin éxito. Partió con Jon más allá del Muro al final de la serie.'},
+{id:'ygritte',   name:'Ygritte', house:'freefolk', gender:'f', gen:2, status:'dead',
+ title:'Arquera de los Pueblos Libres',
+ desc:'Salvaje que capturó a Jon Snow y se enamoró de él. "No sabes nada, Jon Snow." Murió en los brazos de Jon durante el asalto al Muro. Una de las pérdidas más emotivas de la serie.'},
+{id:'osha',      name:'Osha', house:'freefolk', gender:'f', gen:1, status:'dead',
+ title:'Guardiana salvaje',
+ desc:'Salvaje capturada por los Stark en Invernalia. Protegió a Bran y Rickon durante su huida. Llevó a Rickon a Último Hogar. Asesinada por Ramsay Bolton cuando intentaba matarlo.'},
+{id:'craster',   name:'Craster', house:'freefolk', gender:'m', gen:0, status:'dead',
+ title:'Guardabosques más allá del Muro',
+ desc:'Hombre que vivía más allá del Muro entregando sus hijos varones a los Caminantes Blancos a cambio de su protección. Tenía 19 esposas, todas hijas suyas. Asesinado en un motín de la Guardia de la Noche.'},
+{id:'styr',      name:'Styr', house:'freefolk', gender:'m', gen:1, status:'dead',
+ title:'Magnar de Thenn',
+ desc:'Líder de los Thenn, la más disciplinada y temida tribu de los salvajes. Canibal. Participó en el asalto al Muro. Asesinado por Jon Snow.'},
+{id:'wun_wun',   name:'Wun Wun', house:'freefolk', gender:'m', gen:1, status:'dead',
+ title:'Gigante de los Pueblos Libres',
+ desc:'Uno de los últimos gigantes vivos. Cruzó el Muro con Jon Snow. Combatió en la Batalla de los Bastardos derribando las puertas de Invernalia. Murió acribillado por Ramsay Bolton.'},
+
+// ══════════════════════════════════════════════════════════════════
+// DRAGONSTONE — CASA BARATHEON DE STANNIS
+// ══════════════════════════════════════════════════════════════════
+{id:'davos',     name:'Davos Seaworth', house:'baratheon', gender:'m', gen:1, status:'alive',
+ title:'El Caballero de la Cebolla, Mano del Rey',
+ desc:'Antiguo contrabandista que salvó a Stannis en el sitio de Bastión de Tormentas. Hombre honesto e íntegro en un mundo de mentiras. Mano de Stannis y luego aliado de Jon Snow. Uno de los pocos supervivientes de la guerra.'},
+{id:'melisandre',name:'Melisandre', house:'baratheon', gender:'f', gen:0, status:'dead',
+ title:'La Sacerdotisa Roja, Servidora de R\'hllor',
+ desc:'Sacerdotisa del dios de fuego de cientos de años de antigüedad. Consejera de Stannis. Convenció a Stannis de quemar a su hija Shireen. Resucitó a Jon Snow. Se quitó el collar al final revelando su verdadera edad y murió.'},
+
+// ══════════════════════════════════════════════════════════════════
+// DESEMBARCO DEL REY — CONSEJO PRIVADO Y GUARDIA REAL
+// ══════════════════════════════════════════════════════════════════
+{id:'varys',     name:'Varys', house:'targaryen', gender:'m', gen:0, status:'dead',
+ title:'La Araña, Maestro de los Susurros',
+ desc:'Eunuco y maestro espía. Miembro del Consejo Privado de múltiples reyes. Afirmaba actuar por el bien del pueblo. Apoyó a Daenerys pero finalmente la traicionó intentando coronar a Jon. Ejecutado por Daenerys.'},
+{id:'pycelle',   name:'Gran Maestre Pycelle', house:'lannister', gender:'m', gen:-1, status:'dead',
+ title:'Gran Maestre del Consejo Privado',
+ desc:'El Gran Maestre más longevo de Westeros. Aparentemente decrépito pero astuto y cínico. Aliado secreto de la Casa Lannister durante décadas. Asesinado por orden de Cersei con ayuda de Qyburn.'},
+{id:'bronn',     name:'Bronn', house:'lannister', gender:'m', gen:1, status:'alive',
+ title:'Señor de Roca Dorada, Maestro de las Monedas',
+ desc:'Mercenario que se convirtió en campeón de Tyrion y luego protector de Jaime y Cersei. Calculador y sin escrúpulos pero con su propio código. Nombrado Señor de Roca Dorada y finalmente Maestro de las Monedas.'},
+{id:'qyburn',    name:'Qyburn', house:'lannister', gender:'m', gen:0, status:'dead',
+ title:'Maestro, Mano de la Reina',
+ desc:'Antiguo Maestre expulsado de la Ciudadela por prácticas ilegales con cadáveres. Creó al zombi Gregor Clegane. Maestro de los Susurros y luego Mano de la Reina Cersei. Asesinado por su propia creación.'},
+{id:'high_sparrow',name:'El Gorrión Supremo', house:'faith', gender:'m', gen:0, status:'dead',
+ title:'Septon Supremo de la Fe de los Siete',
+ desc:'Líder ascético y carismático de la Fe Militante. Humilló a Cersei con la marcha de penitencia. Encarceló a Loras y Margaery. Murió junto a todos sus seguidores en la explosión del Septo de Baelor organizada por Cersei.'},
+{id:'meryn_t',   name:'Meryn Trant', house:'trant', gender:'m', gen:1, status:'dead',
+ title:'Caballero de la Guardia Real',
+ desc:'Miembro de la Guardia Real corrupto y sádico. Asesinó a Syrio Forel. Figuraba en la lista de Arya. Asesinado por Arya en Braavos tras descubrir su naturaleza depravada.'},
+{id:'syrio_f',   name:'Syrio Forel', house:'essos_free', gender:'m', gen:0, status:'dead',
+ title:'Primer Espada de Braavos',
+ desc:'Antiguo Primer Espada del Magistrado de Braavos. Maestro de esgrima de Arya Stark. Enseñó la "danza del agua". Se enfrentó a la Guardia Real con una espada de madera para que Arya pudiera escapar.'},
+{id:'septa_mordane',name:'Septa Mordane', house:'stark', gender:'f', gen:0, status:'dead',
+ title:'Septa de Invernalia',
+ desc:'Septa que educó a Sansa y Arya Stark en Invernalia y Desembarco del Rey. Ejecutada por orden de Joffrey durante la purga de los allegados de los Stark.'},
+{id:'shae',      name:'Shae', house:'lannister', gender:'f', gen:2, status:'dead',
+ title:'Amante de Tyrion Lannister',
+ desc:'Prostituta y amante de larga data de Tyrion. Testificó falsamente contra él en el juicio por el asesinato de Joffrey. Fue hallada en la cama de Tywin por Tyrion, quien la estranguló con la cadena de Mano.'},
+{id:'jaqen',     name:'Jaqen H\'ghar', house:'faceless', gender:'m', gen:0, status:'alive',
+ title:'Hombre Sin Cara de Braavos',
+ desc:'Asesino de la orden de los Hombres Sin Cara. Entrenó a Arya Stark en el arte del cambio de cara en la Casa de Blanco y Negro. "Un hombre no tiene nombre." Su identidad real es desconocida.'},
+{id:'talisa',    name:'Talisa Maegyr', house:'stark', gender:'f', gen:2, status:'dead',
+ title:'Reina del Norte',
+ desc:'Joven noble de Volantis convertida en cirujana de campo. Se enamoró y casó en secreto con Robb Stark. Estaba embarazada cuando fue apuñalada en el vientre por Lame Lothar Frey durante la Boda Roja.'},
+{id:'hodor',     name:'Hodor', house:'stark', gender:'m', gen:1, status:'dead',
+ title:'Mozo de cuadras de Invernalia',
+ desc:'El gentil gigante de Invernalia. Verdadero nombre: Wylis. Solo podía decir "Hodor" a causa de un viaje de Bran al pasado que traumatizó su mente joven con el momento de su propia muerte. Murió heroicamente sosteniendo una puerta.'},
+{id:'thoros',    name:'Thoros de Myr', house:'dondarrion', gender:'m', gen:0, status:'dead',
+ title:'Sacerdote Rojo, Hermandad sin Estandartes',
+ desc:'Sacerdote rojo de Myr venido a menos. Resucitó a Beric Dondarrion seis veces sin saber cómo lo hacía. Acompañó a Jon en la expedición más allá del Muro. Murió de frío y agotamiento.'},
+
+// ══════════════════════════════════════════════════════════════════
+// ESSOS — DAENERYS Y SUS ALIADOS
+// ══════════════════════════════════════════════════════════════════
+{id:'drogo',     name:'Khal Drogo', house:'dothraki', gender:'m', gen:1, status:'dead',
+ title:'Khal del mayor khalasar dothrak',
+ desc:'El khal más poderoso de las planicies Dothraki. Marido de Daenerys. Invicto en batalla durante toda su vida. Murió de una herida infectada; Daenerys usó magia oscura para mantenerlo vivo, pero quedó como vegetal y ella lo mató piadosamente.'},
+{id:'grey_worm', name:'Gusano Gris', house:'targaryen', gender:'m', gen:2, status:'alive',
+ title:'Lord Comandante de los Inmaculados',
+ desc:'Líder de los Inmaculados, soldados élite de Daenerys. Se enamoró de Missandei. Siguió a Daenerys hasta el final. Tras su muerte partió con los Inmaculados rumbo a Naath para cumplir su promesa a Missandei.'},
+{id:'missandei', name:'Missandei', house:'targaryen', gender:'f', gen:2, status:'dead',
+ title:'Traductora y Consejera de Daenerys',
+ desc:'Ex-esclava de Astapor. Políglota que dominaba 19 idiomas. Consejera y amiga íntima de Daenerys. Amante de Gusano Gris. Capturada por las tropas de Cersei y decapitada en los muros de Desembarco del Rey. Su última palabra fue "Dracarys".'},
+{id:'daario',    name:'Daario Naharis', house:'targaryen', gender:'m', gen:1, status:'alive',
+ title:'Comandante de los Segundos Hijos',
+ desc:'Mercenario y líder de los Segundos Hijos. Se unió a Daenerys tras matar a sus jefes. Fue su amante. Quedó en Meereen gobernando los territorios libres cuando Daenerys partió a Westeros.'},
+{id:'illyrio',   name:'Illyrio Mopatis', house:'essos_free', gender:'m', gen:0, status:'alive',
+ title:'Magistrado de Pentos',
+ desc:'Magistrado y mercader riquísimo de Pentos. Dio refugio y financió a Viserys y Daenerys Targaryen en el exilio. Organizó el matrimonio entre Daenerys y Khal Drogo. Aliado de los Targaryen.'},
+{id:'xaro',      name:'Xaro Xhoan Daxos', house:'essos_free', gender:'m', gen:0, status:'dead',
+ title:'Mercader de Qarth',
+ desc:'Uno de los hombres más ricos de Qarth. Acogió a Daenerys en su ciudad prometiéndole apoyo. Traicionó a Daenerys aliándose con los brujos de Qarth. Fue encerrado vivo en su propio cofre del tesoro, que resultó estar completamente vacío.'},
+{id:'barristan2',name:'Arstan Whitebeard', house:'targaryen', gender:'m', gen:0, status:'dead',
+ title:'Ser Barristan el Bravo (disfrazado)',
+ desc:'Alias que usó Barristan Selmy al unirse a Daenerys en Astapor disfrazado de escudero anciano. Cuando reveló su identidad, Daenerys lo perdonó y lo nombró Lord Comandante de su Guardia Real. Murió combatiendo en las calles de Meereen.'},
+
+// ══════════════════════════════════════════════════════════════════
+// DORNE — SERPIENTES DE ARENA
+// ══════════════════════════════════════════════════════════════════
+{id:'obara',     name:'Obara Arena', house:'martell', gender:'f', gen:2, status:'dead',
+ title:'Bastarda de Oberyn Martell',
+ desc:'La mayor de las Serpientes de Arena. Guerrera de gran ferocidad que combatía con lanza y escudo. Participó en el golpe de estado contra Doran Martell. Asesinada por Euron Greyjoy en su barco.'},
+{id:'nymeria_s', name:'Nymeria Arena', house:'martell', gender:'f', gen:2, status:'dead',
+ title:'Bastarda de Oberyn Martell',
+ desc:'La segunda de las Serpientes de Arena. Letal con látigo y dagas. Participó en el golpe que mató a Doran. Asesinada por Euron Greyjoy que la ahorcó con su propio látigo.'},
+{id:'tyene',     name:'Tyene Arena', house:'martell', gender:'f', gen:2, status:'dead',
+ title:'Bastarda de Oberyn y Ellaria',
+ desc:'Hija de Oberyn Martell y Ellaria Arena, la única Sand Snake hija de Ellaria. Especialista en venenos. Envenenó a Myrcella. Capturada por Cersei y asesinada ante su madre con el mismo veneno que usó en Myrcella.'},
+{id:'areo_h',    name:'Areo Hotah', house:'martell', gender:'m', gen:1, status:'dead',
+ title:'Capitán de la Guardia de Doran Martell',
+ desc:'Guardaespaldas norteño de Doran Martell, con quien lleva décadas de servicio. Portaba una gran alabarda. Asesinado por Obara Arena durante el golpe de estado de las Serpientes de Arena contra Doran.'},
+
+// ══════════════════════════════════════════════════════════════════
+// ISLAS DEL HIERRO — FAMILIA GREYJOY EXTENDIDA
+// ══════════════════════════════════════════════════════════════════
+{id:'quellon',   name:'Quellon Greyjoy', house:'greyjoy', gender:'m', gen:-1, status:'dead',
+ title:'Señor de las Islas del Hierro',
+ desc:'Lord de Pyke y padre de Balon, Euron, Aeron y otros. Intentó modernizar las Islas del Hierro y mejorar las relaciones con el continente. Murió en la Guerra del Usurpador luchando contra los Targaryen.'},
+{id:'aeron',     name:'Aeron Greyjoy', house:'greyjoy', gender:'m', gen:1, status:'alive',
+ title:'El Aterrador, Sacerdote del Dios Ahogado',
+ desc:'Hermano menor de Balon. Sacerdote fanático del Dios Ahogado. Conocido como "El Aterrador". Convoca el Concilio Kingsmoot para elegir al nuevo Rey de las Islas del Hierro tras la muerte de Balon.'},
+
+// ══════════════════════════════════════════════════════════════════
+// TIERRAS DE LOS RÍOS — CASA FREY Y OTROS
+// ══════════════════════════════════════════════════════════════════
+{id:'lothar_f',  name:'Lothar Frey', house:'frey', gender:'m', gen:1, status:'dead',
+ title:'Hijo de Walder Frey',
+ desc:'Hijo de Walder Frey. Conocido como "Cojo Lothar". Organizó y ejecutó la Boda Roja junto a Roose Bolton. Asesinado por Arya Stark junto a su hermano Black Walder.'},
+{id:'black_walder',name:'Black Walder Rivers', house:'frey', gender:'m', gen:1, status:'dead',
+ title:'Hijo bastardo de Walder Frey',
+ desc:'Bastardo de Walder Frey. Participó en la Boda Roja. Asesinado por Arya Stark, quien horneó su carne en un pastel que sirvió al viejo Walder antes de matarlo.'},
+
+// ══════════════════════════════════════════════════════════════════
+// HERMANDAD SIN ESTANDARTES Y OTROS INDEPENDIENTES
+// ══════════════════════════════════════════════════════════════════
+{id:'anguy',     name:'Anguy el Arquero', house:'dondarrion', gender:'m', gen:1, status:'alive',
+ title:'Arquero de la Hermandad sin Estandartes',
+ desc:'El mejor arquero de los Siete Reinos. Miembro de la Hermandad sin Estandartes. Acompañó a Beric y Thoros en sus aventuras por las Tierras de los Ríos.'},
+{id:'hot_pie',   name:'Hot Pie', house:'', gender:'m', gen:2, status:'alive',
+ title:'Panadero',
+ desc:'Amigo de Arya durante su cautiverio. Huyó con Arya y Gendry. Eventualmente se estableció como panadero en una posada. Siempre feliz de hornear pan con forma de lobo.'},
+
+// ══════════════════════════════════════════════════════════════════
+// INVERNALIA Y EL NORTE — PERSONAJES SECUNDARIOS
+// ══════════════════════════════════════════════════════════════════
+{id:'luwin',     name:'Maestre Luwin', house:'stark', gender:'m', gen:0, status:'dead',
+ title:'Maestre de Invernalia',
+ desc:'Maestre y consejero de la familia Stark durante décadas. Educó a los hijos de Ned. Herido de muerte durante el saqueo de Invernalia por los Hombres de Hierro. Pidió a Osha que lo matara para no sufrir más.'},
+{id:'septa_mordane2',name:'Nan la Vieja', house:'stark', gender:'f', gen:-3, status:'dead',
+ title:'Nodriza de Invernalia',
+ desc:'Anciana nodriza de Invernalia que cuidó generaciones de Stark. Sus historias de los Caminantes Blancos fueron tomadas durante mucho tiempo como simples cuentos de viejas que resultaron ser verdad.'},
+{id:'ros',       name:'Ros', house:'', gender:'f', gen:2, status:'dead',
+ title:'Espía en Desembarco del Rey',
+ desc:'Joven de Invernalia que se trasladó a Desembarco del Rey. Espió para Varys. Fue descubierta por Joffrey y asesinada como práctica de tiro con ballesta por el propio rey.'},
+
+// ══════════════════════════════════════════════════════════════════
+// LOS NO-MUERTOS
+// ══════════════════════════════════════════════════════════════════
+{id:'night_king',name:'El Rey de la Noche', house:'white_walkers', gender:'m', gen:-20, status:'dead',
+ title:'Rey de los Caminantes Blancos',
+ desc:'El primer Caminante Blanco, creado por los Hijos del Bosque hace miles de años como arma contra los Primeros Hombres. Líder del Ejército de los Muertos. Podía crear y controlar wights. Destruido por Arya Stark en la Batalla de Invernalia.'},
+{id:'nights_king_general',name:'General de los Caminantes', house:'white_walkers', gender:'m', gen:-19, status:'dead',
+ title:'General del Ejército de los Muertos',
+ desc:'Uno de los Caminantes Blancos de mayor rango. Teniente del Rey de la Noche. Destruido al romper la lanza de vidriagón que portaba.'},
 ];

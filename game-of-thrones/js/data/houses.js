@@ -147,4 +147,15 @@ const DEFAULT_HOUSES = {
   casterly:   {name:'Casa Casterly',    color:'#ccaa44', sigil:'🦁'},
   strong:     {name:'Casa Strong',      color:'#4a5a4a', sigil:'✋'},
   blackfyre:  {name:'Casa Blackfyre',   color:'#aa2222', sigil:'🐉'},
+
+  /* ═══════════════════════════════════════════════════════
+     FACCIONES ESPECIALES — No pertenecen a Westeros feudal
+     ═══════════════════════════════════════════════════════ */
+  nights_watch: {name:'Guardia de la Noche',    color:'#2a2a3a', sigil:'⚫'},
+  freefolk:     {name:'Pueblos Libres',          color:'#7a5a30', sigil:'🏔️'},
+  dothraki:     {name:'Dothrak',                 color:'#8a4a20', sigil:'🐎'},
+  faith:        {name:'La Fe de los Siete',      color:'#c8c8a8', sigil:'⭐'},
+  essos_free:   {name:'Libres de Essos',         color:'#3a7a6a', sigil:'🌊'},
+  white_walkers:{name:'Los No-Muertos',          color:'#80c0ff', sigil:'❄️'},
+  faceless:     {name:'Hombres Sin Cara',        color:'#5a5a5a', sigil:'🎭'},
 };
