@@ -253,4 +253,28 @@ const DEFAULT_RELS = [
 // Jon Arryn → Robin (already r61)
 // Petyr Baelish + Lysa (already covered via Lysa)
 {id:'r190', s:'petyr_b',   t:'lysa',      type:'married'},
+
+// ══════════════════════════════════════════════════════════════════
+// NUEVAS RELACIONES — PERSONAJES ADICIONALES
+// ══════════════════════════════════════════════════════════════════
+// Drogo + Daenerys
+{id:'r191', s:'drogo',     t:'daenerys',  type:'married'},
+// Robb + Talisa
+{id:'r192', s:'robb',      t:'talisa',    type:'married'},
+// Samwell + Gilly
+{id:'r193', s:'samwell',   t:'gilly',     type:'married'},
+// Craster → Gilly (padre e involuntariamente esposo)
+{id:'r194', s:'craster',   t:'gilly',     type:'parent'},
+// Quellon Greyjoy → hijos
+{id:'r195', s:'quellon',   t:'balon',     type:'parent'},
+{id:'r196', s:'quellon',   t:'euron',     type:'parent'},
+{id:'r197', s:'quellon',   t:'aeron',     type:'parent'},
+// Oberyn → Sand Snakes (bastardos de distintas madres)
+{id:'r198', s:'oberyn',    t:'obara',     type:'bastard'},
+{id:'r199', s:'oberyn',    t:'nymeria_s', type:'bastard'},
+{id:'r200', s:'oberyn',    t:'tyene',     type:'bastard'},
+// Ellaria → Tyene (madre oficial de Tyene)
+{id:'r201', s:'ellaria_s', t:'tyene',     type:'parent'},
+// Roose Bolton + madre anónima → Ramsay (bastardo)
+{id:'r202', s:'roose',     t:'ramsay',    type:'bastard'},
 ];
